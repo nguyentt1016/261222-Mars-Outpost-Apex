@@ -279,7 +279,7 @@
         <button data-jump="120" class="milestone-btn absolute left-[40.8%] -translate-x-1/2 hover:text-sky-300 transition">Chuyển hiệp</button>
         <button data-jump="192" class="milestone-btn absolute left-[65.3%] -translate-x-1/2 hover:text-purple-300 transition">H2 1:06 GĐ2</button>
         <button data-jump="216" class="milestone-btn absolute left-[73.5%] -translate-x-1/2 hover:text-amber-300 transition">H2 1:30 Đổi lái</button>
-        <button data-jump="293" class="milestone-btn absolute right-0 translate-x-0 text-amber-300 hover:text-amber-200 transition">H2 2:47 Kích hoạt</button>
+        <button data-jump="293.5" class="milestone-btn absolute right-0 translate-x-0 text-amber-300 hover:text-amber-200 transition">H2 2:47 Kích hoạt</button>
       </div>
     </div>
 
@@ -768,18 +768,25 @@
           transparent: true,
           opacity: 1
         });
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.041, 0.092, 8), mat);
-        body.position.y = 0.046;
-        body.castShadow = true; body.receiveShadow = true;
-        g.add(body);
+        const add = (geo, x, y, z) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(x, y, z);
+          m.castShadow = true; m.receiveShadow = true;
+          g.add(m);
+          return m;
+        };
 
-        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.014, 8), mat);
-        collar.position.y = 0.012;
-        g.add(collar);
+        // Thân trụ tròn, vai vát ở đỉnh
+        add(new THREE.CylinderGeometry(0.040, 0.041, 0.078, 32), 0, 0.039, 0);
+        add(new THREE.CylinderGeometry(0.033, 0.040, 0.014, 32), 0, 0.085, 0);
 
-        const topLip = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.036, 0.012, 8), mat);
-        topLip.position.y = 0.088;
-        g.add(topLip);
+        // Cổ chốt + 2 ngàm cắm hình chữ U (chui vào đáy rỗng của khối xếp trên)
+        add(new THREE.CylinderGeometry(0.021, 0.021, 0.012, 24), 0, 0.098, 0);
+        [-1, 1].forEach(side => {
+          add(new THREE.BoxGeometry(0.011, 0.034, 0.024), side * 0.0135, 0.121, 0);
+          add(new THREE.CylinderGeometry(0.005, 0.0065, 0.007, 12), side * 0.014, 0.1415, 0);
+          add(new THREE.BoxGeometry(0.004, 0.006, 0.020), side * 0.020, 0.134, 0);
+        });
 
         g.userData.mat = mat;
         return g;
@@ -806,18 +813,51 @@
           color: colorHex,
           emissive: emissiveHex,
           emissiveIntensity: 0.28,
-          roughness: 0.25,
-          metalness: 0.45
+          roughness: 0.5,
+          metalness: 0.15
         });
-        const core = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.082, 0.082), mat);
+        // Khối bát diện cụt: 6 mặt vuông + 8 mặt lục giác, cạnh 82 mm giữa hai mặt vuông
+        const u = 0.0205;
+        const verts = [];
+        [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].forEach(perm => {
+          for (const a of [-1, 1]) for (const b of [-1, 1]) {
+            const v = perm.map(k => k === 0 ? 0 : (k === 1 ? a : b * 2) * u);
+            verts.push(new THREE.Vector3(...v));
+          }
+        });
+
+        const normals = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+        for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) normals.push([x, y, z]);
+
+        const positions = [];
+        normals.forEach(nv => {
+          const n = new THREE.Vector3(...nv).normalize();
+          const max = Math.max(...verts.map(v => v.dot(n)));
+          const face = verts.filter(v => v.dot(n) > max - 1e-6);
+          const c = face.reduce((sum, v) => sum.add(v), new THREE.Vector3()).divideScalar(face.length);
+          const e1 = face[0].clone().sub(c).normalize();
+          const e2 = n.clone().cross(e1);
+          const angle = v => Math.atan2(v.clone().sub(c).dot(e2), v.clone().sub(c).dot(e1));
+          face.sort((p, q) => angle(p) - angle(q));
+          for (let k = 1; k < face.length - 1; k++) {
+            [face[0], face[k], face[k + 1]].forEach(v => positions.push(v.x, v.y, v.z));
+          }
+        });
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.computeVertexNormals();
+
+        const core = new THREE.Mesh(geo, mat);
         core.castShadow = true; core.receiveShadow = true;
         g.add(core);
 
-        // Edge bevel highlight
+        // Viền sáng dọc các cạnh
         const edges = new THREE.LineSegments(
-          new THREE.EdgesGeometry(new THREE.BoxGeometry(0.083, 0.083, 0.083)),
-          new THREE.LineBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.45 })
+          new THREE.EdgesGeometry(geo),
+          new THREE.LineBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.55 })
         );
+        edges.scale.setScalar(1.004);
         g.add(edges);
         return g;
       }
@@ -841,21 +881,31 @@
       function createPurpleCore() {
         const g = new THREE.Group();
         const mat = new THREE.MeshStandardMaterial({
-          color: '#9333ea',
-          emissive: '#7e22ce',
-          emissiveIntensity: 0.45,
-          roughness: 0.3,
-          metalness: 0.2
+          color: '#5b4bc4', emissive: '#3b2a96', emissiveIntensity: 0.3, roughness: 0.5, metalness: 0.1
         });
-        const cube = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.098, 0.098), mat);
+        const ridgeMat = new THREE.MeshStandardMaterial({
+          color: '#8172e0', emissive: '#4c3bb0', emissiveIntensity: 0.3, roughness: 0.45, metalness: 0.1
+        });
+        const cube = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.098, 0.096), mat);
         cube.castShadow = true; cube.receiveShadow = true;
         g.add(cube);
 
-        const grooveMat = new THREE.MeshStandardMaterial({ color: '#c084fc', emissive: '#a855f7', emissiveIntensity: 0.6 });
-        for (let i = -1; i <= 1; i++) {
-          const ribH = new THREE.Mesh(new THREE.BoxGeometry(0.101, 0.008, 0.101), grooveMat);
-          ribH.position.y = i * 0.026;
-          g.add(ribH);
+        // 4 mặt bên: dải gân ngang xếp chéo, hai mép có răng cưa
+        for (let side = 0; side < 4; side++) {
+          const face = new THREE.Group();
+          face.rotation.y = side * Math.PI / 2;
+          for (let i = 0; i < 8; i++) {
+            const y = -0.036 + i * 0.0092;
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.0042, 0.003), ridgeMat);
+            rib.position.set(-0.016 + i * 0.0046, y, 0.0488);
+            face.add(rib);
+            [-1, 1].forEach(edge => {
+              const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.0042, 0.003), mat);
+              tooth.position.set(edge * 0.048, y, 0.046);
+              face.add(tooth);
+            });
+          }
+          g.add(face);
         }
         return g;
       }
@@ -1168,6 +1218,9 @@
         };
       }
 
+      // Chỉ tính điểm sau khi vật đã nằm yên (lâu hơn hiệu ứng thả 0,45s)
+      const SETTLE = 0.5;
+
       function updateSimulation(t) {
         const pose = sampleRobotPose(t);
 
@@ -1298,8 +1351,8 @@
           resupplyHalo.material.opacity = 0;
         }
 
-        if (t >= 293) {
-          const p = (t - 293) % 1.5;
+        if (t >= 293 + SETTLE) {
+          const p = (t - 293 - SETTLE) % 1.5;
           victoryRing.scale.setScalar(1 + p * 0.6);
           victoryRing.material.opacity = Math.max(0, 0.9 * (1 - p / 1.5));
           ui.toast.classList.remove('hidden');
@@ -1309,15 +1362,15 @@
         }
 
         // 7. Score & HUD Computation
-        const tiers = (t >= 21 ? 1 : 0) + (t >= 43 ? 1 : 0) + (t >= 66 ? 1 : 0) + (t >= 89.5 ? 1 : 0);
-        const boxIn = t >= 117.5 ? 1 : 0;
+        const tiers = (t >= 21 + SETTLE ? 1 : 0) + (t >= 43 + SETTLE ? 1 : 0) + (t >= 66 + SETTLE ? 1 : 0) + (t >= 89.5 + SETTLE ? 1 : 0);
+        const boxIn = t >= 117.5 + SETTLE ? 1 : 0;
         const h1Points = (tiers > 0 ? 5 + (tiers - 1) * 10 : 0) + boxIn * 8;
 
-        const v5Count = v5Schedule.filter(s => t >= s.drop).length;
+        const v5Count = v5Schedule.filter(s => t >= s.drop + SETTLE).length;
         const v5Points = v5Count * 5;
-        const coreIn = t >= 211 ? 1 : 0;
+        const coreIn = t >= 211 + SETTLE ? 1 : 0;
         const corePoints = coreIn * 20; // +15 Core + 5 Clean
-        const earlyBonus = t >= 293 ? 10 : 0;
+        const earlyBonus = t >= 293 + SETTLE ? 10 : 0;
         const totalPoints = h1Points + v5Points + corePoints + earlyBonus;
 
         ui.h1Score.textContent = `${h1Points}đ`;
