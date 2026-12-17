@@ -1,1540 +1,993 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MARS OUTPOST: APEX (THPT) — 3D Robotics Arena Simulator</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
-  <style>
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: #060b14;
-      font-family: 'Inter', sans-serif;
-      color: #e2e8f0;
-      user-select: none;
-    }
-    .font-mono-tech {
-      font-family: 'JetBrains Mono', monospace;
-    }
-    #canvas-container {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 1;
-    }
-    .glass-panel {
-      background: rgba(10, 16, 28, 0.88);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid #1e293b;
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    }
-    .stat-card {
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(51, 65, 85, 0.65);
-    }
-    .stat-card-highlight {
-      background: linear-gradient(135deg, rgba(14, 116, 144, 0.35), rgba(30, 58, 138, 0.45));
-      border: 1px solid rgba(56, 189, 248, 0.55);
-      box-shadow: 0 0 18px rgba(14, 165, 233, 0.18);
-    }
-    /* Custom Range Scrubber */
-    input[type="range"].timeline-slider {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: #1e293b;
-      outline: none;
-      cursor: pointer;
-    }
-    input[type="range"].timeline-slider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #38bdf8;
-      border: 2px solid #e0f2fe;
-      box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
-      cursor: pointer;
-      transition: transform 0.12s ease;
-    }
-    input[type="range"].timeline-slider::-webkit-slider-thumb:hover {
-      transform: scale(1.18);
-    }
-    input[type="range"].timeline-slider::-moz-range-thumb {
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #38bdf8;
-      border: 2px solid #e0f2fe;
-      box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
-      cursor: pointer;
-    }
-    /* 3D Projected Labels */
-    #labels-layer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 5;
-      overflow: hidden;
-    }
-    .label-3d {
-      position: absolute;
-      transform: translate(-50%, -100%);
-      background: rgba(11, 19, 34, 0.90);
-      border: 1px solid rgba(71, 85, 105, 0.75);
-      color: #e2e8f0;
-      padding: 3px 7px;
-      border-radius: 7px;
-      font-size: 10px;
-      line-height: 1.25;
-      white-space: nowrap;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
-      transition: opacity 0.2s ease;
-    }
-    .label-3d .lbl-title {
-      font-weight: 700;
-      color: #f8fafc;
-    }
-    .label-3d .lbl-dim {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9px;
-      color: #94a3b8;
-    }
-    .label-blue { border-color: rgba(56, 189, 248, 0.65); }
-    .label-purple { border-color: rgba(192, 132, 252, 0.7); }
-    .label-red { border-color: rgba(248, 113, 113, 0.6); }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MARS OUTPOST: APEX (THPT) – Mô phỏng 3D Dark Mode</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { background: #060911; color: #e2e8f0; overflow: hidden; user-select: none; }
+  #canvas-container { width: 100vw; height: 100vh; position: relative; }
 
-    @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.85); }
-    }
-    .live-dot {
-      animation: pulseDot 1.6s infinite ease-in-out;
-    }
-    @keyframes toastIn {
-      from { opacity: 0; transform: translate(-50%, -14px); }
-      to { opacity: 1; transform: translate(-50%, 0); }
-    }
-    .toast-anim {
-      animation: toastIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-  </style>
+  /* Top Floating HUD Card - matching dark reference style */
+  .top-hud {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    width: min(760px, calc(100vw - 28px));
+    background: rgba(11, 16, 28, 0.88);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-radius: 14px; padding: 12px 16px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    z-index: 20;
+  }
+  .hud-row-top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding-bottom: 10px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  }
+  .title-block { display: flex; align-items: center; gap: 10px; }
+  .dot-blue { width: 10px; height: 10px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 10px #38bdf8; }
+  .title-main { font-size: 12px; font-weight: 700; letter-spacing: 0.6px; color: #38bdf8; text-transform: uppercase; }
+  .title-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+  .timer-box {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 8px; padding: 5px 14px;
+    font-family: 'Consolas', 'Courier New', monospace;
+    display: flex; align-items: baseline; gap: 6px;
+  }
+  .timer-now { font-size: 20px; font-weight: 800; color: #f8fafc; letter-spacing: 1px; }
+  .timer-max { font-size: 12px; color: #64748b; }
+
+  .badges { display: flex; align-items: center; gap: 8px; }
+  .badge {
+    font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 6px;
+    text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .badge-phase { background: rgba(139, 92, 246, 0.22); border: 1px solid rgba(167, 139, 250, 0.45); color: #ddd6fe; }
+  .badge-driver { background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(148, 163, 184, 0.25); color: #cbd5e1; }
+  .badge-warn { background: rgba(245, 158, 11, 0.22); border: 1px solid rgba(251, 191, 36, 0.6); color: #fde68a; }
+  .badge-ko { background: rgba(16, 185, 129, 0.25); border: 1px solid rgba(52, 211, 153, 0.65); color: #a7f3d0; }
+
+  .hud-metrics {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px;
+  }
+  .metric {
+    text-align: center; padding: 6px 8px; border-radius: 8px;
+    background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.1);
+  }
+  .metric.total {
+    background: rgba(14, 116, 144, 0.24); border: 1px solid rgba(56, 189, 248, 0.4);
+  }
+  .metric-lbl { font-size: 9.5px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px; text-transform: uppercase; }
+  .metric-val { font-size: 14px; font-weight: 800; color: #f8fafc; margin-top: 2px; }
+  .metric-val span { font-size: 11px; font-weight: 600; color: #94a3b8; }
+  .metric-val.cyan { color: #38bdf8; }
+  .metric-val.purple { color: #c084fc; }
+  .metric-val.emerald { color: #34d399; }
+
+  /* Right Collapsible Camera & Display Panel */
+  .right-dock {
+    position: fixed; top: 148px; right: 16px; width: 224px; z-index: 20;
+  }
+  .dock-toggle {
+    width: 100%; background: rgba(11, 16, 28, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 8px;
+    color: #e2e8f0; font-size: 12px; font-weight: 600;
+    padding: 8px 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    backdrop-filter: blur(10px);
+  }
+  .dock-panel {
+    margin-top: 8px; background: rgba(11, 16, 28, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px;
+    padding: 12px; backdrop-filter: blur(12px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  }
+  .dock-panel.hidden { display: none; }
+  .dock-sec-title {
+    font-size: 10px; font-weight: 700; color: #64748b; letter-spacing: 0.7px;
+    text-transform: uppercase; margin-bottom: 7px;
+  }
+  .cam-btn {
+    width: 100%; text-align: left; padding: 7px 10px; margin-bottom: 5px;
+    border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(15, 23, 42, 0.75); color: #cbd5e1;
+    font-size: 11.5px; cursor: pointer; transition: all 0.15s;
+  }
+  .cam-btn:hover { background: rgba(30, 41, 59, 0.95); color: #fff; }
+  .cam-btn.active {
+    background: rgba(14, 116, 144, 0.35); border-color: #38bdf8; color: #e0f2fe; font-weight: 600;
+  }
+  .chk-row {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11.5px; color: #cbd5e1; padding: 5px 0; cursor: pointer;
+  }
+  .chk-row input { accent-color: #38bdf8; width: 14px; height: 14px; cursor: pointer; }
+
+  /* Bottom Playback Bar */
+  .bottom-bar {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    width: min(860px, calc(100vw - 28px));
+    background: rgba(11, 16, 28, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 14px; padding: 11px 16px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    z-index: 20;
+  }
+  .status-line {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; margin-bottom: 8px; gap: 12px;
+  }
+  .status-text { color: #e2e8f0; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+  .status-hint { font-size: 11px; color: #64748b; white-space: nowrap; }
+
+  .timeline-wrap { position: relative; margin-bottom: 10px; }
+  input[type=range].scrubber {
+    width: 100%; accent-color: #38bdf8; cursor: pointer; height: 5px;
+  }
+  .markers {
+    display: flex; justify-content: space-between; font-size: 10px;
+    font-family: 'Consolas', monospace; color: #64748b; margin-top: 3px;
+  }
+  .markers span { cursor: pointer; padding: 1px 4px; border-radius: 4px; }
+  .markers span:hover { color: #38bdf8; background: rgba(56, 189, 248, 0.12); }
+
+  .controls-row { display: flex; justify-content: space-between; align-items: center; }
+  .btn-group { display: flex; gap: 8px; align-items: center; }
+  .ctrl-btn {
+    padding: 6px 14px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.25);
+    background: rgba(30, 41, 59, 0.85); color: #e2e8f0;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .ctrl-btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .ctrl-btn:hover { filter: brightness(1.15); }
+  .spd-btn {
+    padding: 4px 9px; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.2);
+    background: rgba(15, 23, 42, 0.8); color: #94a3b8; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .spd-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+
+  /* 3D Floating Pill Labels */
+  #labels-layer { position: fixed; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; }
+  .label-3d {
+    position: absolute; transform: translate(-50%, -50%);
+    background: rgba(9, 14, 26, 0.86);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #e2e8f0; font-size: 10.5px; font-weight: 600;
+    padding: 3px 8px; border-radius: 6px; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  }
+</style>
 </head>
 <body>
-  <!-- 3D Viewport -->
-  <div id="canvas-container"></div>
+<div id="canvas-container"></div>
+<div id="labels-layer"></div>
 
-  <!-- 3D Projected Formex Spec Labels -->
-  <div id="labels-layer"></div>
-
-  <!-- Top Center Floating HUD Bar -->
-  <header class="fixed top-3 left-1/2 -translate-x-1/2 z-20 w-[96%] max-w-[820px] glass-panel rounded-2xl px-4 py-2.5">
-    <!-- Top Row -->
-    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
-      <!-- Title -->
-      <div class="flex items-center gap-2.5 min-w-0">
-        <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8] shrink-0 live-dot"></span>
-        <div class="leading-tight truncate">
-          <div class="text-xs sm:text-sm font-extrabold tracking-wide text-slate-100">MARS OUTPOST: APEX (THPT)</div>
-          <div class="text-[10px] sm:text-[11px] text-slate-400">Mô phỏng Đội Xanh (2 Hiệp: Tự hành + Điều khiển)</div>
-        </div>
-      </div>
-
-      <!-- Digital Clock -->
-      <div class="flex items-center justify-center px-3 py-1 rounded-xl bg-slate-950/75 border border-slate-800">
-        <span id="hud-clock" class="font-mono-tech text-base sm:text-xl font-extrabold tracking-wider text-sky-300">00:00 / 02:00</span>
-      </div>
-
-      <!-- Status Pills -->
-      <div class="flex items-center gap-1.5">
-        <span id="hud-phase-pill" class="px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-sky-500/20 text-sky-300 border border-sky-400/40">
-          HIỆP 1: TỰ HÀNH
-        </span>
-        <span id="hud-driver-pill" class="px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-indigo-500/20 text-indigo-300 border border-indigo-400/40">
-          Auto
-        </span>
-      </div>
-    </div>
-
-    <!-- Bottom Row: 4 Stat Cards -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
-      <div class="stat-card rounded-xl px-2.5 py-1.5">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">HIỆP 1 (TỰ HÀNH)</div>
-        <div class="flex items-baseline justify-between mt-0.5">
-          <span id="stat-h1-score" class="font-mono-tech text-base font-extrabold text-sky-300">0đ</span>
-          <span id="stat-h1-sub" class="text-[10px] text-slate-400 truncate ml-1">0 tầng • 0 Hộp</span>
-        </div>
-      </div>
-
-      <div class="stat-card rounded-xl px-2.5 py-1.5">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">MODULE V5</div>
-        <div class="flex items-baseline justify-between mt-0.5">
-          <span id="stat-v5-score" class="font-mono-tech text-base font-extrabold text-blue-300">0/6 (0đ)</span>
-          <span id="stat-v5-sub" class="text-[10px] text-slate-400">Khoang Chính</span>
-        </div>
-      </div>
-
-      <div class="stat-card rounded-xl px-2.5 py-1.5">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">LÕI TÍM + SẠCH</div>
-        <div class="flex items-baseline justify-between mt-0.5">
-          <span id="stat-core-score" class="font-mono-tech text-base font-extrabold text-purple-300">0/1 (+0đ)</span>
-          <span id="stat-core-sub" class="text-[10px] text-slate-400">Chưa mở GĐ2</span>
-        </div>
-      </div>
-
-      <div class="stat-card-highlight rounded-xl px-2.5 py-1.5">
-        <div class="text-[9px] font-bold uppercase tracking-wider text-sky-200">TỔNG ĐIỂM</div>
-        <div class="flex items-baseline justify-between mt-0.5">
-          <span id="stat-total-score" class="font-mono-tech text-lg font-extrabold text-white">0đ</span>
-          <span id="stat-bonus-tag" class="text-[10px] font-bold text-amber-300 hidden">+10đ Sớm</span>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- Subtle Completion / Milestone Toast -->
-  <div id="milestone-toast" class="hidden fixed top-[154px] left-1/2 -translate-x-1/2 z-20 glass-panel rounded-full px-4 py-1.5 border border-amber-400/50 text-xs font-bold text-amber-200 shadow-[0_0_24px_rgba(251,191,36,0.25)] toast-anim">
-    ✨ KÍCH HOẠT CĂN CỨ SỚM (+10đ) — TỔNG ĐIỂM: 103 ĐIỂM!
-  </div>
-
-  <!-- Right Floating Panel (Camera & Display) -->
-  <aside class="fixed top-36 right-3 z-20 flex flex-col items-end">
-    <button id="toggle-right-panel" class="mb-1.5 glass-panel rounded-xl px-3 py-1.5 text-[11px] font-bold text-slate-200 hover:border-sky-400/60 transition flex items-center gap-1.5">
-      <span>Góc nhìn & Hiển thị</span>
-      <span id="toggle-right-icon" class="text-sky-400">▾</span>
-    </button>
-
-    <div id="right-panel-body" class="glass-panel rounded-2xl p-3 w-[235px] space-y-3">
+<!-- TOP HUD -->
+<div class="top-hud">
+  <div class="hud-row-top">
+    <div class="title-block">
+      <div class="dot-blue"></div>
       <div>
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">GÓC NHÌN CAMERA</div>
-        <div class="space-y-1.5" id="camera-buttons">
-          <button data-cam="overview" class="cam-btn w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/70 transition">
-            1. Tổng quan 3D
-          </button>
-          <button data-cam="follow" class="cam-btn w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900/70 text-slate-300 border border-slate-800 hover:border-slate-600 transition">
-            2. Theo dõi Robot
-          </button>
-          <button data-cam="top" class="cam-btn w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900/70 text-slate-300 border border-slate-800 hover:border-slate-600 transition">
-            3. Trọng tài (Từ trên)
-          </button>
-          <button data-cam="base" class="cam-btn w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900/70 text-slate-300 border border-slate-800 hover:border-slate-600 transition">
-            4. Cận cảnh Căn Cứ & Góc Xếp
-          </button>
-          <button data-cam="center" class="cam-btn w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900/70 text-slate-300 border border-slate-800 hover:border-slate-600 transition">
-            5. Cận cảnh Trung Tâm & Khay
-          </button>
-        </div>
-      </div>
-
-      <div class="border-t border-slate-800 pt-2.5">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">TÙY CHỌN HIỂN THỊ</div>
-        <div class="space-y-2 text-xs text-slate-200">
-          <label class="flex items-center gap-2 cursor-pointer select-none">
-            <input id="opt-labels" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-sky-400 cursor-pointer" />
-            <span>Thông số Formex (3D)</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer select-none">
-            <input id="opt-half" type="checkbox" class="w-3.5 h-3.5 rounded accent-sky-400 cursor-pointer" />
-            <span>Chỉ hiện 1/2 sân (Xanh)</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer select-none">
-            <input id="opt-traj" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-sky-400 cursor-pointer" />
-            <span>Hiện đường đi (Trajectory)</span>
-          </label>
-        </div>
+        <div class="title-main">MARS OUTPOST: APEX (THPT)</div>
+        <div class="title-sub">Mô phỏng Đội Xanh • Sân gạch VEX IQ 8×6 (2 Hiệp)</div>
       </div>
     </div>
-  </aside>
-
-  <!-- Bottom Center Floating Timeline & Controls Bar -->
-  <footer class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[96%] max-w-[860px] glass-panel rounded-2xl px-4 py-2.5 space-y-2">
-    <!-- Narration Row -->
-    <div class="flex items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-2 min-w-0">
-        <span id="narration-dot" class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] shrink-0 live-dot"></span>
-        <span id="narration-text" class="text-slate-200 font-medium truncate">Khởi động Hiệp 1: Robot xuất phát từ Ô Xuất Phát Xanh...</span>
-      </div>
-      <span class="hidden sm:inline text-[10px] text-slate-400 shrink-0">Kéo chuột để xoay • Cuộn để zoom</span>
+    <div class="timer-box">
+      <span class="timer-now" id="ui-time">00:00</span>
+      <span class="timer-max" id="ui-timemax">/ 02:00</span>
     </div>
-
-    <!-- Scrubber & Milestones -->
-    <div class="space-y-1">
-      <input id="timeline-slider" type="range" min="0" max="294" step="0.05" value="0" class="timeline-slider" />
-      <div class="relative w-full h-4 text-[9px] sm:text-[10px] text-slate-400 font-medium">
-        <button data-jump="0" class="milestone-btn absolute left-0 -translate-x-0 hover:text-sky-300 transition">H1 0:00</button>
-        <button data-jump="92" class="milestone-btn absolute left-[31.3%] -translate-x-1/2 hover:text-sky-300 transition">H1 1:32 Hộp</button>
-        <button data-jump="120" class="milestone-btn absolute left-[40.8%] -translate-x-1/2 hover:text-sky-300 transition">Chuyển hiệp</button>
-        <button data-jump="192" class="milestone-btn absolute left-[65.3%] -translate-x-1/2 hover:text-purple-300 transition">H2 1:06 GĐ2</button>
-        <button data-jump="216" class="milestone-btn absolute left-[73.5%] -translate-x-1/2 hover:text-amber-300 transition">H2 1:30 Đổi lái</button>
-        <button data-jump="294" class="milestone-btn absolute right-0 translate-x-0 text-amber-300 hover:text-amber-200 transition">H2 2:48 Kích hoạt</button>
-      </div>
+    <div class="badges">
+      <div class="badge badge-phase" id="ui-phase">HIỆP 1: TỰ HÀNH</div>
+      <div class="badge badge-driver" id="ui-driver">AUTO</div>
     </div>
-
-    <!-- Controls Row -->
-    <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-      <div class="flex items-center gap-1.5">
-        <button id="btn-play" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-[0_0_14px_rgba(56,189,248,0.4)] transition">
-          Tạm dừng
-        </button>
-        <button id="btn-reset" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-          Chạy lại
-        </button>
-        <button data-jump="0" class="jump-pill px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-slate-900/90 hover:bg-slate-800 text-sky-300 border border-sky-500/30 transition">
-          Hiệp 1
-        </button>
-        <button data-jump="126" class="jump-pill px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-slate-900/90 hover:bg-slate-800 text-purple-300 border border-purple-500/30 transition">
-          Hiệp 2
-        </button>
-      </div>
-
-      <div class="flex items-center gap-1 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
-        <span class="text-[10px] text-slate-400 px-1.5">Tốc độ:</span>
-        <button data-speed="1" class="speed-btn px-2 py-0.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">1x</button>
-        <button data-speed="2" class="speed-btn px-2 py-0.5 rounded-lg text-[11px] font-bold bg-sky-500/25 text-sky-300 border border-sky-400/50 transition">2x</button>
-        <button data-speed="4" class="speed-btn px-2 py-0.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">4x</button>
-        <button data-speed="8" class="speed-btn px-2 py-0.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">8x</button>
-      </div>
+  </div>
+  <div class="hud-metrics">
+    <div class="metric">
+      <div class="metric-lbl">HIỆP 1 (STACK)</div>
+      <div class="metric-val cyan" id="ui-h1">0đ <span>(0 tầng / 0 hộp)</span></div>
     </div>
-  </footer>
+    <div class="metric">
+      <div class="metric-lbl">MÔ-ĐUN V5 (H2)</div>
+      <div class="metric-val" id="ui-v5">0/6 <span>(0đ)</span></div>
+    </div>
+    <div class="metric">
+      <div class="metric-lbl">LÕI TÍM + SẠCH</div>
+      <div class="metric-val purple" id="ui-core">0/1 <span>(+0đ)</span></div>
+    </div>
+    <div class="metric total">
+      <div class="metric-lbl">TỔNG ĐIỂM (H1+H2)</div>
+      <div class="metric-val emerald" id="ui-total">0 <span>/ 105</span></div>
+    </div>
+  </div>
+</div>
 
-  <!-- Three.js & OrbitControls (Reliable CDN) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<!-- RIGHT DOCK -->
+<div class="right-dock">
+  <button class="dock-toggle" id="btn-toggle-dock">
+    <span>Góc nhìn &amp; Hiển thị</span>
+    <span id="dock-arrow">▾</span>
+  </button>
+  <div class="dock-panel" id="dock-panel">
+    <div class="dock-sec-title">Góc nhìn Camera</div>
+    <button class="cam-btn active" data-cam="0">1. Tổng quan 3D</button>
+    <button class="cam-btn" data-cam="1">2. Theo dõi Robot</button>
+    <button class="cam-btn" data-cam="2">3. Trọng tài (Từ trên)</button>
+    <button class="cam-btn" data-cam="3">4. Cận cảnh Căn Cứ</button>
+    <button class="cam-btn" data-cam="4">5. Cận cảnh Góc &amp; Khay</button>
 
-  <script>
-    (function () {
-      'use strict';
+    <div class="dock-sec-title" style="margin-top: 10px;">Tùy chọn hiển thị</div>
+    <label class="chk-row"><span>Thông số Formex (3D)</span><input type="checkbox" id="chk-labels" checked></label>
+    <label class="chk-row"><span>Chỉ hiện 1/2 sân (Xanh)</span><input type="checkbox" id="chk-half"></label>
+    <label class="chk-row"><span>Hiện đường đi (Trajectory)</span><input type="checkbox" id="chk-path" checked></label>
+  </div>
+</div>
 
-      // =========================================================================
-      // 1. CONSTANTS & EXACT ARENA COORDINATES (1 unit = 1 meter, Y up)
-      // =========================================================================
-      const FIELD_W = 2.4384; // X: -1.2192 (West/Blue) to +1.2192 (East/Red)
-      const FIELD_D = 1.8288; // Z: -0.9144 (North) to +0.9144 (South)
-      const HALF_W = FIELD_W / 2;
-      const HALF_D = FIELD_D / 2;
-      const WALL_H = 0.09;
-      const FORMEX_T = 0.01;
-      const TOTAL_DURATION = 294;
+<!-- BOTTOM PLAYBACK BAR -->
+<div class="bottom-bar">
+  <div class="status-line">
+    <div class="status-text"><span class="dot-blue" style="width:7px;height:7px;"></span><span id="ui-status">Sẵn sàng xuất phát Hiệp 1 – Tự hành...</span></div>
+    <div class="status-hint">Kéo chuột để xoay • Cuộn để zoom</div>
+  </div>
+  <div class="timeline-wrap">
+    <input type="range" class="scrubber" id="ui-scrubber" min="0" max="294" step="0.1" value="0">
+    <div class="markers">
+      <span data-jump="0">H1 0:00</span>
+      <span data-jump="92">H1 1:32 Hộp</span>
+      <span data-jump="120">Chuyển hiệp</span>
+      <span data-jump="192">H2 1:06 GĐ2</span>
+      <span data-jump="216">H2 1:30 Đổi lái</span>
+      <span data-jump="294">H2 2:48 Kích hoạt</span>
+    </div>
+  </div>
+  <div class="controls-row">
+    <div class="btn-group">
+      <button class="ctrl-btn primary" id="btn-play">⏸ Tạm dừng</button>
+      <button class="ctrl-btn" id="btn-reset">↻ Chạy lại</button>
+    </div>
+    <div class="btn-group">
+      <span style="font-size:11px;color:#94a3b8;margin-right:4px;">Tốc độ:</span>
+      <button class="spd-btn" data-spd="1">1x</button>
+      <button class="spd-btn active" data-spd="2">2x</button>
+      <button class="spd-btn" data-spd="4">4x</button>
+      <button class="spd-btn" data-spd="8">8x</button>
+    </div>
+  </div>
+</div>
 
-      const POS = {
-        blueStart: { x: -1.0668, z: 0.762 },
-        redStart: { x: 1.0668, z: -0.762 },
-        blueBox: { x: -0.15, z: -0.774 },
-        redBox: { x: 0.15, z: 0.774 },
-        blueCorner: { x: -1.10, z: -0.80 },
-        blueTray: { x: -0.762, z: -0.854 },
-        redTray: { x: 0.762, z: 0.854 },
-        blueMainBase: { x: -1.0668, z: 0.357 },
-        blueReactor: { x: -1.144, z: 0.130 },
-        redMainBase: { x: 1.0668, z: -0.357 },
-        redReactor: { x: 1.144, z: -0.130 },
-        pedestals: {
-          B1: { x: -0.56, z: 0.02, team: 'blue' },
-          B2: { x: 0.62, z: 0.46, team: 'blue' },
-          B3: { x: 0.34, z: -0.48, team: 'blue' },
-          R1: { x: 0.56, z: -0.02, team: 'red' },
-          R2: { x: -0.62, z: -0.46, team: 'red' },
-          R3: { x: -0.34, z: 0.48, team: 'red' }
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// === CONSTANTS (Meters, matching Appendix 2 of Mars Outpost: Apex THPT) ===
+const FW = 2.4384, FD = 1.8288, TILE = 0.3048;
+const H1_END = 120;      // 2:00 Autonomous
+const TRANS_END = 126;   // 6s compressed transition (represents 30s)
+const SIM_END = 294;     // H2 2:48 Early Activation (126 + 168 = 294)
+
+// === SCENE, RENDERER, DARK CINEMATIC LIGHTING ===
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x060911);
+scene.fog = new THREE.FogExp2(0x060911, 0.085);
+
+const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.05, 30);
+camera.position.set(0, 2.75, 2.15);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+container.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.maxPolarAngle = Math.PI / 2 - 0.05;
+controls.minDistance = 0.8;
+controls.maxDistance = 6.5;
+
+// Dark-mode lighting matching reference screenshot (soft amber + cool studio fills)
+scene.add(new THREE.AmbientLight(0x64748b, 0.55));
+const hemi = new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.45);
+scene.add(hemi);
+
+const spotMain = new THREE.DirectionalLight(0xfff3d6, 0.95);
+spotMain.position.set(1.2, 3.8, 1.5);
+spotMain.castShadow = true;
+spotMain.shadow.mapSize.set(2048, 2048);
+spotMain.shadow.camera.left = -1.8; spotMain.shadow.camera.right = 1.8;
+spotMain.shadow.camera.top = 1.4; spotMain.shadow.camera.bottom = -1.4;
+spotMain.shadow.bias = -0.0005;
+scene.add(spotMain);
+
+const rimBlue = new THREE.PointLight(0x38bdf8, 0.75, 4.2);
+rimBlue.position.set(-1.3, 1.1, 0.4);
+scene.add(rimBlue);
+
+const rimRed = new THREE.PointLight(0xf43f5e, 0.55, 4.2);
+rimRed.position.set(1.3, 1.1, -0.4);
+scene.add(rimRed);
+
+// === DARK MATTE VEX IQ 8x6 TILE FLOOR TEXTURE (No bright glare) ===
+function makeDarkTileTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 768;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1e2636';
+  ctx.fillRect(0, 0, 1024, 768);
+
+  const cw = 1024 / 8, ch = 768 / 6;
+  for (let gx = 0; gx < 8; gx++) {
+    for (let gz = 0; gz < 6; gz++) {
+      // Subtle tile tone variation
+      ctx.fillStyle = ((gx + gz) % 2 === 0) ? '#222b3d' : '#1f2839';
+      ctx.fillRect(gx * cw + 2, gz * ch + 2, cw - 4, ch - 4);
+      // Recessed VEX IQ mounting holes grid (subtle dark dots)
+      ctx.fillStyle = '#131926';
+      for (let ix = 1; ix <= 4; ix++) {
+        for (let iz = 1; iz <= 4; iz++) {
+          ctx.beginPath();
+          ctx.arc(gx * cw + ix * (cw / 5), gz * ch + iz * (ch / 5), 1.6, 0, Math.PI * 2);
+          ctx.fill();
         }
-      };
-
-      // 5 Blue Stack initial positions along South wall (10x55cm zone: X -0.914 to -0.364, spacing 11cm)
-      const BLUE_STACK_STARTS = [
-        { x: -0.859, z: 0.864 },
-        { x: -0.749, z: 0.864 },
-        { x: -0.639, z: 0.864 },
-        { x: -0.529, z: 0.864 },
-        { x: -0.419, z: 0.864 }
-      ];
-      // 5 Red Stack initial positions along North wall (symmetric 10x55cm)
-      const RED_STACK_STARTS = [
-        { x: 0.859, z: -0.864 },
-        { x: 0.749, z: -0.864 },
-        { x: 0.639, z: -0.864 },
-        { x: 0.529, z: -0.864 },
-        { x: 0.419, z: -0.864 }
-      ];
-
-      // 6 Resting slots inside Blue Khoang Chứa Chính (-1.0668, +0.357, 0.305x0.305m)
-      const BASE_V5_SLOTS = [
-        { x: -1.14, z: 0.43, y: 0.043 },
-        { x: -1.00, z: 0.43, y: 0.043 },
-        { x: -1.14, z: 0.29, y: 0.043 },
-        { x: -1.00, z: 0.29, y: 0.043 },
-        { x: -1.14, z: 0.43, y: 0.128 },
-        { x: -1.00, z: 0.29, y: 0.128 }
-      ];
-
-      // 3 Resupply V5 positions on Blue Khay Tiếp Tế (-0.762, -0.854)
-      const TRAY_V5_SLOTS = [
-        { x: -0.855, z: -0.854, y: 0.053 },
-        { x: -0.762, z: -0.854, y: 0.053 },
-        { x: -0.669, z: -0.854, y: 0.053 }
-      ];
-
-      // =========================================================================
-      // 2. THREE.JS SCENE, RENDERER, LIGHTING & ORBIT CONTROLS
-      // =========================================================================
-      const container = document.getElementById('canvas-container');
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color('#060b14');
-      scene.fog = new THREE.FogExp2('#060b14', 0.14);
-
-      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 30);
-      camera.position.set(-1.95, 1.95, 2.15);
-
-      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
-      container.appendChild(renderer.domElement);
-
-      const controls = new THREE.OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.dampingFactor = 0.07;
-      controls.maxPolarAngle = Math.PI / 2 - 0.04;
-      controls.minDistance = 0.55;
-      controls.maxDistance = 6.5;
-      controls.target.set(-0.2, 0.08, 0.0);
-
-      // Moody 3-point studio lighting + accent lights
-      const hemiLight = new THREE.HemisphereLight('#7dd3fc', '#0f172a', 0.55);
-      scene.add(hemiLight);
-
-      const keyLight = new THREE.DirectionalLight('#f8fafc', 1.15);
-      keyLight.position.set(-1.6, 3.6, 2.0);
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 2048;
-      keyLight.shadow.mapSize.height = 2048;
-      keyLight.shadow.camera.near = 0.5;
-      keyLight.shadow.camera.far = 9;
-      keyLight.shadow.camera.left = -2.0;
-      keyLight.shadow.camera.right = 2.0;
-      keyLight.shadow.camera.top = 1.6;
-      keyLight.shadow.camera.bottom = -1.6;
-      keyLight.shadow.bias = -0.0005;
-      scene.add(keyLight);
-
-      const fillLight = new THREE.DirectionalLight('#38bdf8', 0.42);
-      fillLight.position.set(2.2, 1.8, -1.5);
-      scene.add(fillLight);
-
-      const blueAccent = new THREE.PointLight('#0ea5e9', 0.9, 2.8);
-      blueAccent.position.set(-1.1, 0.65, 0.3);
-      scene.add(blueAccent);
-
-      const purpleAccent = new THREE.PointLight('#a855f7', 0.95, 2.0);
-      purpleAccent.position.set(0, 0.55, 0);
-      scene.add(purpleAccent);
-
-      const redAccent = new THREE.PointLight('#ef4444', 0.65, 2.6);
-      redAccent.position.set(1.1, 0.65, -0.3);
-      scene.add(redAccent);
-
-      // Subtle dark studio floor under the field
-      const studioFloor = new THREE.Mesh(
-        new THREE.PlaneGeometry(24, 24),
-        new THREE.MeshStandardMaterial({ color: '#040811', roughness: 0.92, metalness: 0.1 })
-      );
-      studioFloor.rotation.x = -Math.PI / 2;
-      studioFloor.position.y = -0.012;
-      studioFloor.receiveShadow = true;
-      scene.add(studioFloor);
-
-      // =========================================================================
-      // 3. PROCEDURAL VEX IQ 6' x 8' PLASTIC TILE FLOOR TEXTURE
-      // =========================================================================
-      function createVexTileTexture() {
-        const cw = 1600, ch = 1200; // 8x6 tiles => 200x200 px per tile
-        const canvas = document.createElement('canvas');
-        canvas.width = cw;
-        canvas.height = ch;
-        const ctx = canvas.getContext('2d');
-
-        // Base dark gunmetal/charcoal
-        ctx.fillStyle = '#1e2633';
-        ctx.fillRect(0, 0, cw, ch);
-
-        const tilePx = 200;
-        for (let gx = 0; gx < 8; gx++) {
-          for (let gz = 0; gz < 6; gz++) {
-            const x0 = gx * tilePx;
-            const y0 = gz * tilePx;
-            // Subtle alternating slate tone
-            ctx.fillStyle = (gx + gz) % 2 === 0 ? '#202938' : '#242f40';
-            ctx.fillRect(x0 + 2, y0 + 2, tilePx - 4, tilePx - 4);
-
-            // Tile seam bevel
-            ctx.strokeStyle = '#0f1623';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(x0 + 1.5, y0 + 1.5, tilePx - 3, tilePx - 3);
-
-            // Subtle VEX IQ peg-hole dot matrix (6x6 per tile)
-            ctx.fillStyle = 'rgba(10, 15, 24, 0.55)';
-            for (let dx = 1; dx <= 5; dx++) {
-              for (let dy = 1; dy <= 5; dy++) {
-                ctx.beginPath();
-                ctx.arc(x0 + dx * (tilePx / 6), y0 + dy * (tilePx / 6), 2.2, 0, Math.PI * 2);
-                ctx.fill();
-              }
-            }
-          }
-        }
-
-        // Helper: world (x, z) -> canvas (px, py)
-        const wx = (x) => ((x + HALF_W) / FIELD_W) * cw;
-        const wz = (z) => ((z + HALF_D) / FIELD_D) * ch;
-
-        // Subtle Arena Watermark
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.09)';
-        ctx.font = 'bold 42px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('MARS OUTPOST: APEX • 8×6 VEX IQ', cw / 2, 76);
-
-        // Center Line (X = 0) - Dashed Yellow
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.48)';
-        ctx.lineWidth = 4;
-        ctx.setLineDash([14, 10]);
-        ctx.beginPath();
-        ctx.moveTo(wx(0), 0);
-        ctx.lineTo(wx(0), ch);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        // Blue Start Zone (SW tile: X -1.2192..-0.9144, Z +0.6096..+0.9144)
-        ctx.fillStyle = 'rgba(14, 165, 233, 0.14)';
-        ctx.fillRect(wx(-1.2192), wz(0.6096), tilePx, tilePx);
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 5;
-        ctx.strokeRect(wx(-1.2192) + 4, wz(0.6096) + 4, tilePx - 8, tilePx - 8);
-
-        ctx.fillStyle = '#7dd3fc';
-        ctx.font = 'bold 20px Inter, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('XUẤT PHÁT', wx(-1.0668), wz(0.762) - 4);
-        ctx.fillText('XANH', wx(-1.0668), wz(0.762) + 20);
-
-        // Red Start Zone (NE tile)
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
-        ctx.fillRect(wx(0.9144), wz(-0.9144), tilePx, tilePx);
-        ctx.strokeStyle = '#f87171';
-        ctx.lineWidth = 5;
-        ctx.strokeRect(wx(0.9144) + 4, wz(-0.9144) + 4, tilePx - 8, tilePx - 8);
-
-        ctx.fillStyle = '#fca5a5';
-        ctx.fillText('XUẤT PHÁT', wx(1.0668), wz(-0.762) - 4);
-        ctx.fillText('ĐỎ', wx(1.0668), wz(-0.762) + 20);
-
-        // Blue 5-Stack Zone (10x55cm: X -0.914..-0.364, Z +0.814..+0.914)
-        const bsX = wx(-0.914), bsZ = wz(0.814), bsW = wx(-0.364) - bsX, bsH = wz(0.914) - bsZ;
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-        ctx.fillRect(bsX, bsZ, bsW, bsH);
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(bsX + 2, bsZ + 2, bsW - 4, bsH - 4);
-
-        // Red 5-Stack Zone (10x55cm: X +0.364..+0.914, Z -0.914..-0.814)
-        const rsX = wx(0.364), rsZ = wz(-0.914), rsW = wx(0.914) - rsX, rsH = wz(-0.814) - rsZ;
-        ctx.fillStyle = 'rgba(248, 113, 113, 0.22)';
-        ctx.fillRect(rsX, rsZ, rsW, rsH);
-        ctx.strokeStyle = '#f87171';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(rsX + 2, rsZ + 2, rsW - 4, rsH - 4);
-
-        // NW Blue Corner Goal glowing target triangle
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.24)';
-        ctx.beginPath();
-        ctx.moveTo(wx(-1.2192), wz(-0.9144));
-        ctx.lineTo(wx(-0.9192), wz(-0.9144));
-        ctx.lineTo(wx(-1.2192), wz(-0.6144));
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-
-        // SE Red Corner Goal glowing target triangle
-        ctx.fillStyle = 'rgba(248, 113, 113, 0.22)';
-        ctx.beginPath();
-        ctx.moveTo(wx(1.2192), wz(0.9144));
-        ctx.lineTo(wx(0.9192), wz(0.9144));
-        ctx.lineTo(wx(1.2192), wz(0.6144));
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = '#f87171';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-
-        const tex = new THREE.CanvasTexture(canvas);
-        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-        return tex;
       }
-
-      const fieldMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(FIELD_W, 0.015, FIELD_D),
-        new THREE.MeshStandardMaterial({
-          map: createVexTileTexture(),
-          roughness: 0.68,
-          metalness: 0.12
-        })
-      );
-      fieldMesh.position.y = -0.0075;
-      fieldMesh.receiveShadow = true;
-      scene.add(fieldMesh);
-
-      // =========================================================================
-      // 4. PERIMETER WALLS, FORMEX STRUCTURES & MATERIALS
-      // =========================================================================
-      const redTeamGroup = new THREE.Group();
-      scene.add(redTeamGroup);
-
-      const matWall = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.65, metalness: 0.35 });
-      const matFormex = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.58, metalness: 0.18 });
-      const matTrimBlue = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.25 });
-      const matTrimRed = new THREE.MeshStandardMaterial({ color: '#f87171', emissive: '#dc2626', emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.25 });
-      const matTrimPurple = new THREE.MeshStandardMaterial({ color: '#c084fc', emissive: '#9333ea', emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.25 });
-
-      // VEX IQ Outer Perimeter Walls (9 cm tall)
-      const wallThick = 0.022;
-      [
-        { sx: FIELD_W + wallThick * 2, sz: wallThick, x: 0, z: -HALF_D - wallThick / 2 },
-        { sx: FIELD_W + wallThick * 2, sz: wallThick, x: 0, z: HALF_D + wallThick / 2 },
-        { sx: wallThick, sz: FIELD_D, x: -HALF_W - wallThick / 2, z: 0 },
-        { sx: wallThick, sz: FIELD_D, x: HALF_W + wallThick / 2, z: 0 }
-      ].forEach(w => {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.sx, WALL_H, w.sz), matWall);
-        mesh.position.set(w.x, WALL_H / 2, w.z);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        scene.add(mesh);
-      });
-
-      // Helper: Open-top Formex Box (1 cm wall thickness + glowing top trim)
-      function createOpenFormexBox(w, d, h, trimMat, parent) {
-        const g = new THREE.Group();
-        const t = FORMEX_T;
-        const walls = [
-          { sx: w, sy: h, sz: t, x: 0, z: -d / 2 + t / 2 },
-          { sx: w, sy: h, sz: t, x: 0, z: d / 2 - t / 2 },
-          { sx: t, sy: h, sz: d - 2 * t, x: -w / 2 + t / 2, z: 0 },
-          { sx: t, sy: h, sz: d - 2 * t, x: w / 2 - t / 2, z: 0 }
-        ];
-        walls.forEach(p => {
-          const m = new THREE.Mesh(new THREE.BoxGeometry(p.sx, p.sy, p.sz), matFormex);
-          m.position.set(p.x, h / 2, p.z);
-          m.castShadow = true; m.receiveShadow = true;
-          g.add(m);
-
-          const trim = new THREE.Mesh(new THREE.BoxGeometry(p.sx + 0.001, 0.005, p.sz + 0.001), trimMat);
-          trim.position.set(p.x, h + 0.0025, p.z);
-          g.add(trim);
-        });
-        parent.add(g);
-        return g;
-      }
-
-      // 1. Tháp Lõi Trung Tâm (28 x 28 x 16 cm, 1.5cm top retention lip with 11x11cm inner nest)
-      const centerTower = new THREE.Group();
-      const towerBase = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.28), matFormex);
-      towerBase.position.y = 0.08;
-      towerBase.castShadow = true; towerBase.receiveShadow = true;
-      centerTower.add(towerBase);
-
-      // Top purple trim around tower
-      const towerTrim = new THREE.Mesh(new THREE.BoxGeometry(0.284, 0.006, 0.284), matTrimPurple);
-      towerTrim.position.y = 0.16;
-      centerTower.add(towerTrim);
-
-      // 1.5cm retention lip around 11x11cm inner nest
-      const nestLip = createOpenFormexBox(0.13, 0.13, 0.015, matTrimPurple, centerTower);
-      nestLip.position.y = 0.16;
-      scene.add(centerTower);
-
-      // 2. Hộp Tiếp Nhận Trung Tâm (28 x 28 x 10 cm)
-      const blueCenterBox = createOpenFormexBox(0.28, 0.28, 0.10, matTrimBlue, scene);
-      blueCenterBox.position.set(POS.blueBox.x, 0, POS.blueBox.z);
-
-      const redCenterBox = createOpenFormexBox(0.28, 0.28, 0.10, matTrimRed, redTeamGroup);
-      redCenterBox.position.set(POS.redBox.x, 0, POS.redBox.z);
-
-      // 5. Góc Xếp Tầng (Corner Goals - triangular VEX IQ ribbed border beams)
-      function createCornerGoal(cornerX, cornerZ, dirX, dirZ, trimMat, parent) {
-        const g = new THREE.Group();
-        const len = 0.30;
-        const hyp = Math.sqrt(2) * len;
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(hyp, 0.025, 0.016), trimMat);
-        beam.position.set(cornerX + dirX * (len / 2), 0.0125, cornerZ + dirZ * (len / 2));
-        beam.rotation.y = (dirX * dirZ > 0) ? Math.PI / 4 : -Math.PI / 4;
-        beam.castShadow = true;
-        g.add(beam);
-        parent.add(g);
-      }
-      createCornerGoal(-HALF_W, -HALF_D, 1, 1, matTrimBlue, scene);
-      createCornerGoal(HALF_W, HALF_D, -1, -1, matTrimRed, redTeamGroup);
-
-      // 6. Khay Tiếp Tế (30 x 12 cm, 2 cm lip)
-      const blueTray = createOpenFormexBox(0.30, 0.12, 0.02, matTrimBlue, scene);
-      blueTray.position.set(POS.blueTray.x, 0, POS.blueTray.z);
-
-      const redTray = createOpenFormexBox(0.30, 0.12, 0.02, matTrimRed, redTeamGroup);
-      redTray.position.set(POS.redTray.x, 0, POS.redTray.z);
-
-      // 7. Cụm Căn Cứ Chính
-      const blueMainBase = createOpenFormexBox(0.305, 0.305, 0.12, matTrimBlue, scene);
-      blueMainBase.position.set(POS.blueMainBase.x, 0, POS.blueMainBase.z);
-
-      const blueReactor = createOpenFormexBox(0.15, 0.15, 0.12, matTrimPurple, scene);
-      blueReactor.position.set(POS.blueReactor.x, 0, POS.blueReactor.z);
-
-      const redMainBase = createOpenFormexBox(0.305, 0.305, 0.12, matTrimRed, redTeamGroup);
-      redMainBase.position.set(POS.redMainBase.x, 0, POS.redMainBase.z);
-
-      const redReactor = createOpenFormexBox(0.15, 0.15, 0.12, matTrimPurple, redTeamGroup);
-      redReactor.position.set(POS.redReactor.x, 0, POS.redReactor.z);
-
-      // 8. 6 Bệ Khai Thác V5 (12 x 12 x 8 cm, 1 cm rim)
-      Object.entries(POS.pedestals).forEach(([key, p]) => {
-        const parent = p.team === 'blue' ? scene : redTeamGroup;
-        const trim = p.team === 'blue' ? matTrimBlue : matTrimRed;
-        const g = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.12), matFormex);
-        body.position.y = 0.04;
-        body.castShadow = true; body.receiveShadow = true;
-        g.add(body);
-        const rim = createOpenFormexBox(0.12, 0.12, 0.01, trim, g);
-        rim.position.y = 0.08;
-        g.position.set(p.x, 0, p.z);
-        parent.add(g);
-      });
-
-      // 9. Midline Lock Laser Barrier (X = 0)
-      const barrierMat = new THREE.MeshBasicMaterial({
-        color: '#f59e0b',
-        transparent: true,
-        opacity: 0.22,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
-      const midlineBarrier = new THREE.Mesh(new THREE.PlaneGeometry(FIELD_D, 0.26), barrierMat);
-      midlineBarrier.rotation.y = Math.PI / 2;
-      midlineBarrier.position.set(0, 0.13, 0);
-      scene.add(midlineBarrier);
-
-      // Pulse Ring Effects (Phase 2 Unlock, Start Zone Resupply Halo, Early Activation Celebration)
-      function createPulseRing(radius, colorHex) {
-        const m = new THREE.Mesh(
-          new THREE.RingGeometry(radius * 0.78, radius, 40),
-          new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
-        );
-        m.rotation.x = -Math.PI / 2;
-        m.position.y = 0.008;
-        scene.add(m);
-        return m;
-      }
-      const unlockRing = createPulseRing(0.28, '#c084fc');
-      const resupplyHalo = createPulseRing(0.21, '#34d399');
-      resupplyHalo.position.set(POS.blueStart.x, 0.008, POS.blueStart.z);
-      const victoryRing = createPulseRing(0.32, '#fbbf24');
-      victoryRing.position.set(POS.blueMainBase.x, 0.009, POS.blueMainBase.z);
-
-      // =========================================================================
-      // 5. GAME OBJECTS (IQ STACKS, V5 MODULES, PURPLE CORE CUBE)
-      // =========================================================================
-      // Tapered 8-sided ribbed VEX IQ Stack piece (~0.095m tall, ~0.082m dia)
-      function createIQStack(colorHex, emissiveHex) {
-        const g = new THREE.Group();
-        const mat = new THREE.MeshStandardMaterial({
-          color: colorHex,
-          emissive: emissiveHex,
-          emissiveIntensity: 0.22,
-          roughness: 0.35,
-          metalness: 0.15,
-          transparent: true,
-          opacity: 1
-        });
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.041, 0.092, 8), mat);
-        body.position.y = 0.046;
-        body.castShadow = true; body.receiveShadow = true;
-        g.add(body);
-
-        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.014, 8), mat);
-        collar.position.y = 0.012;
-        g.add(collar);
-
-        const topLip = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.036, 0.012, 8), mat);
-        topLip.position.y = 0.088;
-        g.add(topLip);
-
-        g.userData.mat = mat;
-        return g;
-      }
-
-      const blueStacks = BLUE_STACK_STARTS.map((pos) => {
-        const s = createIQStack('#38bdf8', '#0369a1');
-        s.position.set(pos.x, 0, pos.z);
-        scene.add(s);
-        return s;
-      });
-
-      const redStacks = RED_STACK_STARTS.map((pos) => {
-        const s = createIQStack('#f87171', '#b91c1c');
-        s.position.set(pos.x, 0, pos.z);
-        redTeamGroup.add(s);
-        return s;
-      });
-
-      // Chamfered/Beveled VEX V5 2025 Cube (~0.085m)
-      function createV5Cube(colorHex, emissiveHex) {
-        const g = new THREE.Group();
-        const mat = new THREE.MeshStandardMaterial({
-          color: colorHex,
-          emissive: emissiveHex,
-          emissiveIntensity: 0.28,
-          roughness: 0.25,
-          metalness: 0.45
-        });
-        const core = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.082, 0.082), mat);
-        core.castShadow = true; core.receiveShadow = true;
-        g.add(core);
-
-        // Edge bevel highlight
-        const edges = new THREE.LineSegments(
-          new THREE.EdgesGeometry(new THREE.BoxGeometry(0.083, 0.083, 0.083)),
-          new THREE.LineBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.45 })
-        );
-        g.add(edges);
-        return g;
-      }
-
-      // 6 Blue V5 Modules (#0, #1, #2 on pedestals B1, B2, B3; #3, #4, #5 resupplied at t=249..256)
-      const blueV5s = [];
-      for (let i = 0; i < 6; i++) {
-        const c = createV5Cube('#2563eb', '#1d4ed8');
-        scene.add(c);
-        blueV5s.push(c);
-      }
-
-      // 3 Red V5 Modules on R1, R2, R3
-      ['R1', 'R2', 'R3'].forEach((k) => {
-        const c = createV5Cube('#dc2626', '#991b1b');
-        c.position.set(POS.pedestals[k].x, 0.122, POS.pedestals[k].z);
-        redTeamGroup.add(c);
-      });
-
-      // 01 VEX IQ Purple Core Cube (0.10m with ribbed grooves, glowing softly)
-      function createPurpleCore() {
-        const g = new THREE.Group();
-        const mat = new THREE.MeshStandardMaterial({
-          color: '#9333ea',
-          emissive: '#7e22ce',
-          emissiveIntensity: 0.45,
-          roughness: 0.3,
-          metalness: 0.2
-        });
-        const cube = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.098, 0.098), mat);
-        cube.castShadow = true; cube.receiveShadow = true;
-        g.add(cube);
-
-        const grooveMat = new THREE.MeshStandardMaterial({ color: '#c084fc', emissive: '#a855f7', emissiveIntensity: 0.6 });
-        for (let i = -1; i <= 1; i++) {
-          const ribH = new THREE.Mesh(new THREE.BoxGeometry(0.101, 0.008, 0.101), grooveMat);
-          ribH.position.y = i * 0.026;
-          g.add(ribH);
-        }
-        return g;
-      }
-      const purpleCore = createPurpleCore();
-      purpleCore.position.set(0, 0.21, 0);
-      scene.add(purpleCore);
-
-      // =========================================================================
-      // 6. DETAILED VEX IQ CLAWBOT MODEL (~26 x 26 cm base)
-      // =========================================================================
-      const robot = new THREE.Group();
-      scene.add(robot);
-
-      const matChassis = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4, metalness: 0.65 });
-      const matBeam = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.45, metalness: 0.55 });
-      const matWheel = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.85, metalness: 0.1 });
-      const matHub = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.3, metalness: 0.4 });
-
-      // Main chassis frame
-      const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.045, 0.22), matChassis);
-      chassis.position.y = 0.055;
-      chassis.castShadow = true; chassis.receiveShadow = true;
-      robot.add(chassis);
-
-      // Brain unit with glowing cyan screen
-      const brain = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.055, 0.09), matBeam);
-      brain.position.set(0, 0.10, -0.045);
-      brain.castShadow = true;
-      robot.add(brain);
-
-      const screen = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.08, 0.032),
-        new THREE.MeshBasicMaterial({ color: '#38bdf8' })
-      );
-      screen.rotation.x = -Math.PI / 2;
-      screen.position.set(0, 0.1285, -0.045);
-      robot.add(screen);
-
-      // Front sensor bar (Distance + Color sensor)
-      const sensorBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.018, 0.02), matTrimBlue);
-      sensorBar.position.set(0, 0.055, 0.115);
-      robot.add(sensorBar);
-
-      // 4 Rotating Wheels
-      const wheels = [];
-      const wheelCoords = [
-        [-0.122, 0.036, 0.075], [0.122, 0.036, 0.075],
-        [-0.122, 0.036, -0.075], [0.122, 0.036, -0.075]
-      ];
-      wheelCoords.forEach(([wx, wy, wz]) => {
-        const wg = new THREE.Group();
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.024, 18), matWheel);
-        tire.rotation.z = Math.PI / 2;
-        tire.castShadow = true;
-        wg.add(tire);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.026, 8), matHub);
-        hub.rotation.z = Math.PI / 2;
-        wg.add(hub);
-        wg.position.set(wx, wy, wz);
-        robot.add(wg);
-        wheels.push(wg);
-      });
-
-      // Vertical Lift Tower + Articulated Arm Carriage (0.04m to 0.42m)
-      const mastL = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.34, 0.022), matBeam);
-      mastL.position.set(-0.065, 0.22, 0.02);
-      mastL.castShadow = true;
-      robot.add(mastL);
-      const mastR = mastL.clone();
-      mastR.position.x = 0.065;
-      robot.add(mastR);
-
-      const armCarriage = new THREE.Group();
-      robot.add(armCarriage);
-
-      const armBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.022, 0.11), matBeam);
-      armBar.position.set(0, 0, 0.075);
-      armBar.castShadow = true;
-      armCarriage.add(armBar);
-
-      // Dual-jaw animated claw
-      const jawL = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.032, 0.095), matTrimBlue);
-      jawL.position.set(-0.05, 0, 0.16);
-      jawL.castShadow = true;
-      armCarriage.add(jawL);
-
-      const jawR = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.032, 0.095), matTrimBlue);
-      jawR.position.set(0.05, 0, 0.16);
-      jawR.castShadow = true;
-      armCarriage.add(jawR);
-
-      // =========================================================================
-      // 7. DETERMINISTIC 2-ROUND CHOREOGRAPHY TIMELINE (0s to 294s)
-      // =========================================================================
-      // Keyframe format: { t, x, z, yaw, armY, claw (0=closed, 1=open), msg }
-      const KF = [
-        // --- HIỆP 1: TỰ HÀNH (0 - 120s) ---
-        // Stack #1 (-0.859, 0.864) -> Tầng 1 (0 - 22.5s)
-        { t: 0, x: -1.0668, z: 0.762, yaw: Math.PI / 2, armY: 0.06, claw: 1, msg: 'Hiệp 1 (Tự hành): Xuất phát tiến tới Vùng 5 Stack (10×55 cm).' },
-        { t: 4, x: -0.859, z: 0.67, yaw: 0, armY: 0.05, claw: 1, msg: 'Tiếp cận Stack #1 tại tường Nam.' },
-        { t: 6, x: -0.859, z: 0.695, yaw: 0, armY: 0.05, claw: 0, msg: 'Kẹp chặt Stack #1.' },
-        { t: 8, x: -0.859, z: 0.60, yaw: Math.PI, armY: 0.12, claw: 0, msg: 'Nâng Stack #1, đi dọc hành lang Tây né Bệ R2/R3 tới Góc Xếp Tầng.' },
-        { t: 15, x: -0.96, z: -0.58, yaw: -2.4, armY: 0.12, claw: 0, msg: 'Tiến vào Góc Xếp Tầng Tây Bắc.' },
-        { t: 19, x: -0.97, z: -0.67, yaw: -2.35, armY: 0.05, claw: 0, msg: 'Hạ Stack #1 đặt Tầng 1 (+5đ).' },
-        { t: 21, x: -0.97, z: -0.67, yaw: -2.35, armY: 0.05, claw: 1, msg: 'Hoàn thành Tầng 1 tại Góc Xếp Tầng (+5đ)!' },
-        { t: 22.5, x: -0.86, z: -0.50, yaw: 0.1, armY: 0.12, claw: 1, msg: 'Quay lại lấy Stack #2.' },
-
-        // Stack #2 (-0.749, 0.864) -> Tầng 2 (22.5 - 45s)
-        { t: 29, x: -0.749, z: 0.67, yaw: 0, armY: 0.05, claw: 1, msg: 'Tiếp cận Stack #2.' },
-        { t: 31, x: -0.749, z: 0.695, yaw: 0, armY: 0.05, claw: 0, msg: 'Kẹp chặt Stack #2.' },
-        { t: 34, x: -0.84, z: 0.20, yaw: Math.PI, armY: 0.18, claw: 0, msg: 'Vận chuyển Stack #2 về Góc Xếp Tầng.' },
-        { t: 41, x: -0.97, z: -0.67, yaw: -2.35, armY: 0.18, claw: 0, msg: 'Nâng tay gắp xếp Stack #2 lên Tầng 2 (+10đ).' },
-        { t: 43, x: -0.97, z: -0.67, yaw: -2.35, armY: 0.145, claw: 1, msg: 'Hoàn thành Cột 2 tầng (+15đ Hiệp 1)!' },
-        { t: 45, x: -0.85, z: -0.45, yaw: 0.1, armY: 0.18, claw: 1, msg: 'Quay lại lấy Stack #3.' },
-
-        // Stack #3 (-0.639, 0.864) -> Tầng 3 (45 - 68s)
-        { t: 52, x: -0.639, z: 0.67, yaw: 0, armY: 0.05, claw: 1, msg: 'Tiếp cận Stack #3.' },
-        { t: 54, x: -0.639, z: 0.695, yaw: 0, armY: 0.05, claw: 0, msg: 'Kẹp chặt Stack #3.' },
-        { t: 57, x: -0.84, z: 0.10, yaw: Math.PI, armY: 0.27, claw: 0, msg: 'Nâng cao tay gắp, mang Stack #3 về Góc Xếp Tầng.' },
-        { t: 64, x: -0.97, z: -0.67, yaw: -2.35, armY: 0.27, claw: 0, msg: 'Căn chỉnh xếp Stack #3 lên Tầng 3 (+10đ).' },
-        { t: 66, x: -0.97, z: -0.67, yaw: -2.35, armY: 0.24, claw: 1, msg: 'Hoàn thành Cột 3 tầng (+25đ Hiệp 1)!' },
-        { t: 68, x: -0.85, z: -0.42, yaw: 0.15, armY: 0.26, claw: 1, msg: 'Quay lại lấy Stack #4.' },
-
-        // Stack #4 (-0.529, 0.864) -> Tầng 4 (68 - 92s)
-        { t: 75, x: -0.529, z: 0.67, yaw: 0, armY: 0.05, claw: 1, msg: 'Tiếp cận Stack #4.' },
-        { t: 77, x: -0.529, z: 0.695, yaw: 0, armY: 0.05, claw: 0, msg: 'Kẹp chặt Stack #4.' },
-        { t: 80, x: -0.82, z: 0.05, yaw: Math.PI, armY: 0.37, claw: 0, msg: 'Nâng tay gắp tối đa, mang Stack #4 về Góc Xếp Tầng.' },
-        { t: 87, x: -0.97, z: -0.67, yaw: -2.35, armY: 0.37, claw: 0, msg: 'Xếp Stack #4 lên đỉnh Cột 4 tầng (+10đ).' },
-        { t: 89.5, x: -0.97, z: -0.67, yaw: -2.35, armY: 0.335, claw: 1, msg: 'Xuất sắc! Hoàn thành Cột 4 tầng (+35đ Hiệp 1)!' },
-        { t: 92, x: -0.84, z: -0.25, yaw: 0.0, armY: 0.12, claw: 1, msg: 'Đi dọc hành lang Tây xuống tường Nam để né Bệ R3 Đỏ khi lấy Stack #5.' },
-
-        // Stack #5 (-0.419, 0.864) -> Quỹ đạo né R3 (-0.34, +0.48) -> Hộp Tiếp Nhận (-0.15, -0.774) (92 - 120s)
-        { t: 97, x: -0.82, z: 0.72, yaw: Math.PI / 2, armY: 0.05, claw: 1, msg: 'Rẽ sang Đông dọc tường Nam (tránh hoàn toàn Bệ R3 ở Z = +0.48).' },
-        { t: 100.5, x: -0.59, z: 0.82, yaw: 1.35, armY: 0.05, claw: 1, msg: 'Tiếp cận Stack #5 từ hướng Tây -> Đông.' },
-        { t: 102.5, x: -0.58, z: 0.825, yaw: 1.35, armY: 0.05, claw: 0, msg: 'Kẹp chặt Stack #5 an toàn không chạm Bệ R3!' },
-        { t: 105.5, x: -0.82, z: 0.68, yaw: Math.PI, armY: 0.18, claw: 0, msg: 'Lùi về hành lang Tây, vòng lên sát tường Bắc tới Hộp Tiếp Nhận.' },
-        { t: 111.5, x: -0.82, z: -0.62, yaw: Math.PI / 2, armY: 0.19, claw: 0, msg: 'Rẽ sang Đông dọc tường Bắc tiến tới Hộp Tiếp Nhận Trung Tâm.' },
-        { t: 115.5, x: -0.15, z: -0.58, yaw: Math.PI, armY: 0.19, claw: 0, msg: 'Nâng vượt thành 10cm thả Stack #5 vào Hộp Tiếp Nhận (+8đ).' },
-        { t: 117.5, x: -0.15, z: -0.58, yaw: Math.PI, armY: 0.16, claw: 1, msg: 'Hoàn thành Hiệp 1 Tự hành: 43 điểm (Cột 4 tầng + 1 Hộp)!' },
-        { t: 120, x: -0.15, z: -0.48, yaw: Math.PI, armY: 0.10, claw: 1, msg: 'Hết giờ Hiệp 1! Chốt 43 điểm — Chuyển hiệp.' },
-
-        // --- CHUYỂN HIỆP (120 - 126s) ---
-        { t: 123, x: -0.65, z: 0.20, yaw: -2.4, armY: 0.08, claw: 1, msg: 'Chuyển Hiệp (30s): Dọn sạch 10 Stack, tắt tường laser trung tuyến.' },
-        { t: 126, x: -1.0668, z: 0.762, yaw: 0.9, armY: 0.08, claw: 1, msg: 'HIỆP 2 BẮT ĐẦU (Driver 1): Khai thác 3 Module V5 trên 3 bệ tam giác!' },
-
-        // --- HIỆP 2: ĐIỀU KHIỂN - DRIVER 1 (126 - 216s = H2 0:00 - 1:30) ---
-        // V5 #1 from B1 (-0.56, +0.02) (126 - 144s)
-        { t: 131, x: -0.71, z: 0.14, yaw: 2.3, armY: 0.125, claw: 1, msg: 'Hiệp 2 (Driver 1): Tiến tới Bệ B1 khai thác Module V5 #1.' },
-        { t: 133.5, x: -0.68, z: 0.11, yaw: 2.3, armY: 0.125, claw: 0, msg: 'Kẹp chặt Module V5 #1 từ Bệ B1.' },
-        { t: 138, x: -0.82, z: 0.357, yaw: -Math.PI / 2, armY: 0.20, claw: 0, msg: 'Đưa Module V5 #1 về Khoang Chứa Chính.' },
-        { t: 142, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.20, claw: 0, msg: 'Vượt thành 12cm thả V5 #1 vào Khoang Chứa Chính.' },
-        { t: 144, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.18, claw: 1, msg: 'Ghi điểm Module V5 #1 (1/6 — +5đ)!' },
-
-        // V5 #3 from B3 (+0.34, -0.48) (144 - 168s)
-        { t: 150, x: -0.35, z: -0.35, yaw: 1.8, armY: 0.125, claw: 1, msg: 'Băng qua khoảng trống trung tâm sang Bệ B3 bên sân Đỏ.' },
-        { t: 155, x: 0.17, z: -0.48, yaw: Math.PI / 2, armY: 0.125, claw: 1, msg: 'Tiếp cận Bệ B3 (+0.34, -0.48).' },
-        { t: 157, x: 0.18, z: -0.48, yaw: Math.PI / 2, armY: 0.125, claw: 0, msg: 'Kẹp chặt Module V5 #2 từ Bệ B3.' },
-        { t: 163, x: -0.45, z: -0.15, yaw: -2.0, armY: 0.20, claw: 0, msg: 'Mang Module V5 #2 trở về Khoang Chứa Chính.' },
-        { t: 166.5, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.20, claw: 0, msg: 'Thả Module V5 #2 vào Khoang Chứa Chính.' },
-        { t: 168, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.18, claw: 1, msg: 'Ghi điểm Module V5 #2 (2/6 — +10đ)!' },
-
-        // V5 #2 from B2 (+0.62, +0.46) (168 - 192s -> H2 1:06 Unlock Phase 2)
-        { t: 174, x: 0.0, z: 0.44, yaw: Math.PI / 2, armY: 0.125, claw: 1, msg: 'Đi vòng phía Nam Tháp Lõi sang Bệ B2 (+0.62, +0.46).' },
-        { t: 179, x: 0.44, z: 0.46, yaw: Math.PI / 2, armY: 0.125, claw: 1, msg: 'Tiếp cận Bệ B2 sâu bên sân Đỏ.' },
-        { t: 181, x: 0.45, z: 0.46, yaw: Math.PI / 2, armY: 0.125, claw: 0, msg: 'Kẹp chặt Module V5 #3 — tăng tốc về Căn Cứ mở khóa GĐ 2!' },
-        { t: 187, x: -0.15, z: 0.42, yaw: -Math.PI / 2, armY: 0.20, claw: 0, msg: 'Mang Module V5 #3 về Khoang Chứa Chính.' },
-        { t: 190.5, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.20, claw: 0, msg: 'Thả Module V5 #3 vào Khoang Chứa Chính.' },
-        { t: 192, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.18, claw: 1, msg: 'MỞ KHÓA GIAI ĐOẠN 2 TẠI 1:06! Chiếm Lõi Tím ngay lập tức!' },
-
-        // Purple Core from Center Tower (0, 0) -> Lò Phản Ứng (192 - 211s)
-        { t: 197, x: -0.35, z: 0.08, yaw: 1.75, armY: 0.21, claw: 1, msg: 'Tiến thẳng tới Tháp Lõi Trung Tâm (0, 0) không cần về ô xuất phát!' },
-        { t: 200, x: -0.175, z: 0.0, yaw: Math.PI / 2, armY: 0.21, claw: 1, msg: 'Căn chỉnh càng kẹp Lõi Phản Ứng (Purple Cube).' },
-        { t: 202, x: -0.175, z: 0.0, yaw: Math.PI / 2, armY: 0.21, claw: 0, msg: 'Đã kẹp chắc Lõi Phản Ứng — giữ vận chuyển sạch!' },
-        { t: 208.5, x: -0.96, z: 0.130, yaw: -Math.PI / 2, armY: 0.22, claw: 0, msg: 'Căn thẳng trục Lò Phản Ứng (15×15×12 cm).' },
-        { t: 211, x: -0.96, z: 0.130, yaw: -Math.PI / 2, armY: 0.18, claw: 1, msg: 'HOÀN HẢO! Lõi Tím vào Lò Phản Ứng (+15đ Lõi + 5đ Sạch = +20đ)!' },
-
-        // Return to Start Zone by H2 1:30 (t = 216s) -> 5s Driver Switch (216-221) + 7s Resupply (221-228)
-        { t: 216, x: -1.0668, z: 0.762, yaw: Math.PI, armY: 0.08, claw: 1, msg: 'ĐỔI TAY LÁI (1:30–1:35): Robot dừng đứng yên hoàn toàn trong Ô Xuất Phát!' },
-        { t: 221, x: -1.0668, z: 0.762, yaw: Math.PI, armY: 0.08, claw: 1, msg: 'Driver 2 nhận tay cầm — Tiếp tục dừng yên tại ô chờ Kỹ sư Tiếp Tế!' },
-        { t: 228, x: -1.0668, z: 0.762, yaw: Math.PI, armY: 0.08, claw: 1, msg: 'Kỹ sư đã đặt xong 3 Module V5 lên Khay Tiếp Tế và rút tay an toàn!' },
-
-        // --- HIỆP 2: DRIVER 2 THU HỒI 3 MODULE TIẾP TẾ (228 - 294s) ---
-        // V5 #4 (-0.855, -0.854) (228 - 250s)
-        { t: 236, x: -0.855, z: -0.68, yaw: Math.PI, armY: 0.06, claw: 1, msg: 'Driver 2: Tiến lên Khay Tiếp Tế lấy Module V5 #4.' },
-        { t: 238, x: -0.855, z: -0.68, yaw: Math.PI, armY: 0.06, claw: 0, msg: 'Kẹp chặt Module V5 #4.' },
-        { t: 247, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.21, claw: 0, msg: 'Thả Module V5 #4 vào Khoang Chứa Chính.' },
-        { t: 250, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.19, claw: 1, msg: 'Ghi điểm Module V5 #4 (4/6 — +20đ V5)!' },
-
-        // V5 #5 (-0.762, -0.854) (250 - 272s)
-        { t: 258, x: -0.762, z: -0.68, yaw: Math.PI, armY: 0.06, claw: 1, msg: 'Lấy Module V5 #5 từ Khay Tiếp Tế.' },
-        { t: 260, x: -0.762, z: -0.68, yaw: Math.PI, armY: 0.06, claw: 0, msg: 'Kẹp chặt Module V5 #5.' },
-        { t: 269, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.24, claw: 0, msg: 'Thả Module V5 #5 vào Khoang Chứa Chính.' },
-        { t: 272, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.22, claw: 1, msg: 'Ghi điểm Module V5 #5 (5/6 — +25đ V5)!' },
-
-        // V5 #6 (-0.669, -0.854) (272 - 294s -> H2 2:48 Early Activation)
-        { t: 280, x: -0.669, z: -0.68, yaw: Math.PI, armY: 0.06, claw: 1, msg: 'Lấy Module V5 #6 cuối cùng trên Khay Tiếp Tế!' },
-        { t: 282, x: -0.669, z: -0.68, yaw: Math.PI, armY: 0.06, claw: 0, msg: 'Kẹp chặt Module V5 #6 — nước rút Kích hoạt Căn cứ Sớm!' },
-        { t: 291, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.25, claw: 0, msg: 'Thả Module V5 #6 vào Khoang Chứa Chính!' },
-        { t: 293, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.23, claw: 1, msg: 'KÍCH HOẠT CĂN CỨ SỚM TẠI 2:48 (+10đ) — TỔNG ĐIỂM: 103 ĐIỂM!' },
-        { t: 294, x: -0.88, z: 0.357, yaw: -Math.PI / 2, armY: 0.23, claw: 1, msg: 'KÍCH HOẠT CĂN CỨ SỚM TẠI 2:48 (+10đ) — TỔNG ĐIỂM: 103 ĐIỂM!' }
-      ];
-
-      // =========================================================================
-      // 8. TRAJECTORY RIBBONS (ROUND 1 CYAN, ROUND 2 AMBER)
-      // =========================================================================
-      const trajGroup = new THREE.Group();
-      scene.add(trajGroup);
-
-      function buildTrajectoryRibbon(tStart, tEnd, colorHex) {
-        const pts = [];
-        for (let t = tStart; t <= tEnd; t += 0.5) {
-          const p = sampleRobotPose(t);
-          pts.push(new THREE.Vector3(p.x, 0.015, p.z));
-        }
-        const geo = new THREE.BufferGeometry().setFromPoints(pts);
-        const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.65 });
-        return new THREE.Line(geo, mat);
-      }
-
-      // Smooth interpolation helper
-      function smoothstep(u) {
-        return u * u * (3 - 2 * u);
-      }
-      function lerpAngle(a, b, u) {
-        let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
-        if (diff < -Math.PI) diff += Math.PI * 2;
-        return a + diff * u;
-      }
-
-      function sampleRobotPose(t) {
-        if (t <= KF[0].t) return { ...KF[0] };
-        if (t >= KF[KF.length - 1].t) return { ...KF[KF.length - 1] };
-        let i = 0;
-        while (i < KF.length - 2 && KF[i + 1].t < t) i++;
-        const a = KF[i], b = KF[i + 1];
-        const rawU = (t - a.t) / Math.max(0.0001, b.t - a.t);
-        const u = smoothstep(Math.max(0, Math.min(1, rawU)));
-        return {
-          x: a.x + (b.x - a.x) * u,
-          z: a.z + (b.z - a.z) * u,
-          yaw: lerpAngle(a.yaw, b.yaw, u),
-          armY: a.armY + (b.armY - a.armY) * u,
-          claw: a.claw + (b.claw - a.claw) * u,
-          msg: a.msg
-        };
-      }
-
-      const r1Line = buildTrajectoryRibbon(0, 120, '#38bdf8');
-      const r2Line = buildTrajectoryRibbon(126, 294, '#fbbf24');
-      trajGroup.add(r1Line, r2Line);
-
-      // =========================================================================
-      // 9. 3D PROJECTED FORMEX SPEC LABELS
-      // =========================================================================
-      const labelsLayer = document.getElementById('labels-layer');
-      const LABEL_DEFS = [
-        { title: 'Tháp Lõi Trung Tâm', dim: '28×28×16cm', pos: [0, 0.28, 0], cls: 'label-purple', red: false },
-        { title: 'Hộp Tiếp Nhận (Xanh)', dim: '28×28×10cm', pos: [-0.15, 0.14, -0.774], cls: 'label-blue', red: false },
-        { title: 'Góc Xếp Tầng (Xanh)', dim: 'Tam giác 30cm', pos: [-1.10, 0.10, -0.80], cls: 'label-blue', red: false },
-        { title: 'Khay Tiếp Tế (Xanh)', dim: '30×12×2cm', pos: [-0.762, 0.08, -0.854], cls: 'label-blue', red: false },
-        { title: 'Khoang Chứa Chính', dim: '30.5×30.5×12cm', pos: [-1.0668, 0.18, 0.357], cls: 'label-blue', red: false },
-        { title: 'Lò Phản Ứng', dim: '15×15×12cm', pos: [-1.144, 0.18, 0.130], cls: 'label-purple', red: false },
-        { title: 'Vùng 5 Stack (10×55 cm)', dim: 'Cách đều 11cm', pos: [-0.639, 0.12, 0.864], cls: 'label-blue', red: false },
-        { title: 'Bệ V5 (B1)', dim: '12×12×8cm', pos: [-0.56, 0.16, 0.02], cls: 'label-blue', red: false },
-        { title: 'Bệ R3 Đỏ (Né H1)', dim: '12×12×8cm', pos: [-0.34, 0.16, 0.48], cls: 'label-red', red: false },
-        { title: 'Hộp Tiếp Nhận (Đỏ)', dim: '28×28×10cm', pos: [0.15, 0.14, 0.774], cls: 'label-red', red: true },
-        { title: 'Căn Cứ Đỏ', dim: '30.5×30.5×12cm', pos: [1.0668, 0.18, -0.357], cls: 'label-red', red: true }
-      ];
-
-      const labelEls = LABEL_DEFS.map(def => {
-        const el = document.createElement('div');
-        el.className = `label-3d ${def.cls}`;
-        el.innerHTML = `<div class="lbl-title">${def.title}</div><div class="lbl-dim">${def.dim}</div>`;
-        labelsLayer.appendChild(el);
-        return { def, el, vec: new THREE.Vector3(...def.pos) };
-      });
-
-      // =========================================================================
-      // 10. PURE DETERMINISTIC STATE UPDATE FROM TIMESTAMP t
-      // =========================================================================
-      const ui = {
-        clock: document.getElementById('hud-clock'),
-        phasePill: document.getElementById('hud-phase-pill'),
-        driverPill: document.getElementById('hud-driver-pill'),
-        h1Score: document.getElementById('stat-h1-score'),
-        h1Sub: document.getElementById('stat-h1-sub'),
-        v5Score: document.getElementById('stat-v5-score'),
-        v5Sub: document.getElementById('stat-v5-sub'),
-        coreScore: document.getElementById('stat-core-score'),
-        coreSub: document.getElementById('stat-core-sub'),
-        totalScore: document.getElementById('stat-total-score'),
-        bonusTag: document.getElementById('stat-bonus-tag'),
-        narration: document.getElementById('narration-text'),
-        narrationDot: document.getElementById('narration-dot'),
-        slider: document.getElementById('timeline-slider'),
-        toast: document.getElementById('milestone-toast'),
-        optLabels: document.getElementById('opt-labels'),
-        optHalf: document.getElementById('opt-half'),
-        optTraj: document.getElementById('opt-traj')
-      };
-
-      function fmtMMSS(sec) {
-        const s = Math.max(0, Math.floor(sec));
-        const m = Math.floor(s / 60);
-        const r = s % 60;
-        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-      }
-
-      // Compute claw tip world position from robot pose
-      function getClawWorldPos(pose) {
-        const forward = 0.175;
-        return {
-          x: pose.x + Math.sin(pose.yaw) * forward,
-          y: pose.armY,
-          z: pose.z + Math.cos(pose.yaw) * forward
-        };
-      }
-
-      function updateSimulation(t) {
-        const pose = sampleRobotPose(t);
-
-        // 1. Robot Transform
-        robot.position.set(pose.x, 0, pose.z);
-        robot.rotation.y = pose.yaw;
-        armCarriage.position.y = pose.armY;
-        const jawSpread = 0.038 + pose.claw * 0.022;
-        jawL.position.x = -jawSpread;
-        jawR.position.x = jawSpread;
-
-        // Wheel spin proportional to time when moving
-        const wheelSpin = (t >= 216 && t <= 228) ? 0 : t * 4.5;
-        wheels.forEach(w => { w.rotation.x = wheelSpin; });
-
-        const clawPos = getClawWorldPos(pose);
-
-        // 2. Midline Barrier (ON in R1, dissolves 120..124)
-        if (t < 120) {
-          midlineBarrier.visible = true;
-          barrierMat.opacity = 0.20 + Math.sin(t * 4) * 0.04;
-        } else if (t < 124) {
-          midlineBarrier.visible = true;
-          barrierMat.opacity = 0.20 * (1 - (t - 120) / 4);
-        } else {
-          midlineBarrier.visible = false;
-        }
-
-        // 3. IQ Stacks (Blue #0..#4, Red #0..#4) — Fade out during Transition (120..124)
-        const stackOpacity = t <= 120 ? 1 : (t < 124 ? 1 - (t - 120) / 4 : 0);
-        const stackVisible = stackOpacity > 0.01;
-
-        redStacks.forEach((s, i) => {
-          s.visible = stackVisible;
-          s.userData.mat.opacity = stackOpacity;
-          s.position.set(RED_STACK_STARTS[i].x, 0, RED_STACK_STARTS[i].z);
-        });
-
-        // Blue Stacks carry & placement intervals
-        const stackSchedule = [
-          { pick: 6, drop: 21, dest: { x: POS.blueCorner.x, y: 0.0, z: POS.blueCorner.z } },
-          { pick: 31, drop: 43, dest: { x: POS.blueCorner.x, y: 0.092, z: POS.blueCorner.z } },
-          { pick: 54, drop: 66, dest: { x: POS.blueCorner.x, y: 0.184, z: POS.blueCorner.z } },
-          { pick: 77, drop: 89.5, dest: { x: POS.blueCorner.x, y: 0.276, z: POS.blueCorner.z } },
-          { pick: 102.5, drop: 117.5, dest: { x: POS.blueBox.x, y: 0.0, z: POS.blueBox.z } }
-        ];
-        blueStacks.forEach((s, i) => {
-          s.visible = stackVisible;
-          s.userData.mat.opacity = stackOpacity;
-          const sch = stackSchedule[i];
-          if (t < sch.pick) {
-            s.position.set(BLUE_STACK_STARTS[i].x, 0, BLUE_STACK_STARTS[i].z);
-          } else if (t < sch.drop) {
-            s.position.set(clawPos.x, Math.max(0, clawPos.y - 0.045), clawPos.z);
-          } else {
-            // Smooth drop settling over 0.4s
-            const dt = Math.min(1, (t - sch.drop) / 0.4);
-            const dropStartY = Math.max(sch.dest.y, clawPos.y - 0.045);
-            s.position.set(sch.dest.x, dropStartY + (sch.dest.y - dropStartY) * smoothstep(dt), sch.dest.z);
-          }
-        });
-
-        // 4. Blue V5 Modules (#0..#5)
-        const v5Schedule = [
-          { spawn: 0, start: { x: POS.pedestals.B1.x, y: 0.122, z: POS.pedestals.B1.z }, pick: 133.5, drop: 144, dest: BASE_V5_SLOTS[0] },
-          { spawn: 0, start: { x: POS.pedestals.B2.x, y: 0.122, z: POS.pedestals.B2.z }, pick: 181, drop: 192, dest: BASE_V5_SLOTS[2] },
-          { spawn: 0, start: { x: POS.pedestals.B3.x, y: 0.122, z: POS.pedestals.B3.z }, pick: 157, drop: 168, dest: BASE_V5_SLOTS[1] },
-          { spawn: 222, start: TRAY_V5_SLOTS[0], pick: 238, drop: 250, dest: BASE_V5_SLOTS[3] },
-          { spawn: 224, start: TRAY_V5_SLOTS[1], pick: 260, drop: 272, dest: BASE_V5_SLOTS[4] },
-          { spawn: 226, start: TRAY_V5_SLOTS[2], pick: 282, drop: 293, dest: BASE_V5_SLOTS[5] }
-        ];
-        blueV5s.forEach((cube, i) => {
-          const sch = v5Schedule[i];
-          if (t < sch.spawn) {
-            cube.visible = false;
-          } else {
-            cube.visible = true;
-            if (t < sch.spawn + 0.8 && sch.spawn > 0) {
-              // Engineer placing onto Khay Tiếp Tế from above
-              const u = smoothstep((t - sch.spawn) / 0.8);
-              cube.position.set(sch.start.x, sch.start.y + (1 - u) * 0.25, sch.start.z);
-            } else if (t < sch.pick) {
-              cube.position.set(sch.start.x, sch.start.y, sch.start.z);
-            } else if (t < sch.drop) {
-              cube.position.set(clawPos.x, clawPos.y, clawPos.z);
-            } else {
-              const dt = Math.min(1, (t - sch.drop) / 0.45);
-              cube.position.set(
-                sch.dest.x,
-                sch.dest.y + (1 - smoothstep(dt)) * 0.14,
-                sch.dest.z
-              );
-            }
-          }
-        });
-
-        // 5. Purple Core Cube
-        if (t < 202) {
-          purpleCore.position.set(0, 0.21, 0);
-        } else if (t < 211) {
-          purpleCore.position.set(clawPos.x, clawPos.y, clawPos.z);
-        } else {
-          const dt = Math.min(1, (t - 211) / 0.45);
-          purpleCore.position.set(POS.blueReactor.x, 0.05 + (1 - smoothstep(dt)) * 0.14, POS.blueReactor.z);
-        }
-
-        // 6. Visual Pulse Effects
-        if (t >= 192 && t < 200) {
-          const p = (t - 192) % 2;
-          unlockRing.scale.setScalar(1 + p * 0.65);
-          unlockRing.material.opacity = Math.max(0, 0.85 * (1 - p / 2));
-        } else {
-          unlockRing.material.opacity = 0;
-        }
-
-        if (t >= 221 && t <= 228) {
-          resupplyHalo.material.opacity = 0.55 + Math.sin(t * 8) * 0.25;
-        } else {
-          resupplyHalo.material.opacity = 0;
-        }
-
-        if (t >= 293) {
-          const p = (t - 293) % 1.5;
-          victoryRing.scale.setScalar(1 + p * 0.6);
-          victoryRing.material.opacity = Math.max(0, 0.9 * (1 - p / 1.5));
-          ui.toast.classList.remove('hidden');
-        } else {
-          victoryRing.material.opacity = 0;
-          ui.toast.classList.add('hidden');
-        }
-
-        // 7. Score & HUD Computation
-        const tiers = (t >= 21 ? 1 : 0) + (t >= 43 ? 1 : 0) + (t >= 66 ? 1 : 0) + (t >= 89.5 ? 1 : 0);
-        const boxIn = t >= 117.5 ? 1 : 0;
-        const h1Points = (tiers > 0 ? 5 + (tiers - 1) * 10 : 0) + boxIn * 8;
-
-        const v5Count = v5Schedule.filter(s => t >= s.drop).length;
-        const v5Points = v5Count * 5;
-        const coreIn = t >= 211 ? 1 : 0;
-        const corePoints = coreIn * 20; // +15 Core + 5 Clean
-        const earlyBonus = t >= 293 ? 10 : 0;
-        const totalPoints = h1Points + v5Points + corePoints + earlyBonus;
-
-        ui.h1Score.textContent = `${h1Points}đ`;
-        ui.h1Sub.textContent = `Cột ${tiers} tầng + ${boxIn} Hộp`;
-        ui.v5Score.textContent = `${v5Count}/6 (${v5Points}đ)`;
-        ui.coreScore.textContent = `${coreIn}/1 (+${corePoints}đ)`;
-        ui.coreSub.textContent = coreIn ? 'Đã vào Lò (+Sạch)' : (v5Count >= 3 ? 'Đã mở GĐ2!' : 'Chưa mở GĐ2');
-        ui.totalScore.textContent = `${totalPoints}đ`;
-        ui.bonusTag.classList.toggle('hidden', earlyBonus === 0);
-
-        // Clock & Phase Pills
-        if (t < 120) {
-          ui.clock.textContent = `${fmtMMSS(t)} / 02:00`;
-          ui.phasePill.textContent = 'HIỆP 1: TỰ HÀNH';
-          ui.phasePill.className = 'px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-sky-500/20 text-sky-300 border border-sky-400/40';
-          ui.driverPill.textContent = 'Auto';
-          ui.driverPill.className = 'px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-indigo-500/20 text-indigo-300 border border-indigo-400/40';
-        } else if (t < 126) {
-          ui.clock.textContent = 'CHUYỂN HIỆP (30s)';
-          ui.phasePill.textContent = 'CHUYỂN HIỆP';
-          ui.phasePill.className = 'px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-slate-700/50 text-slate-200 border border-slate-500/50';
-          ui.driverPill.textContent = 'Chuẩn bị H2';
-          ui.driverPill.className = 'px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-slate-800 text-slate-300 border border-slate-600';
-        } else {
-          const h2t = t - 126;
-          ui.clock.textContent = `${fmtMMSS(h2t)} / 03:05`;
-          if (v5Count < 3) {
-            ui.phasePill.textContent = 'H2: GIAI ĐOẠN 1';
-            ui.phasePill.className = 'px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-blue-500/20 text-blue-300 border border-blue-400/40';
-          } else {
-            ui.phasePill.textContent = 'H2: GIAI ĐOẠN 2';
-            ui.phasePill.className = 'px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-purple-500/25 text-purple-300 border border-purple-400/50';
-          }
-
-          if (t >= 216 && t < 221) {
-            ui.driverPill.textContent = 'ĐỔI LÁI (5s) – DỪNG';
-            ui.driverPill.className = 'px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-amber-500/25 text-amber-300 border border-amber-400/60 animate-pulse';
-          } else if (t >= 221 && t < 228) {
-            ui.driverPill.textContent = 'TIẾP TẾ TẠI Ô';
-            ui.driverPill.className = 'px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-emerald-500/25 text-emerald-300 border border-emerald-400/60';
-          } else if (t < 216) {
-            ui.driverPill.textContent = 'Driver 1';
-            ui.driverPill.className = 'px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-cyan-500/20 text-cyan-300 border border-cyan-400/40';
-          } else {
-            ui.driverPill.textContent = 'Driver 2';
-            ui.driverPill.className = 'px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
-          }
-        }
-
-        ui.narration.textContent = pose.msg;
-        ui.slider.value = t;
-      }
-
-      // =========================================================================
-      // 11. CAMERA PRESETS & DISPLAY OPTIONS
-      // =========================================================================
-      let activeCamMode = 'overview';
-      let camLerpTargetPos = null;
-      let camLerpTargetLook = null;
-
-      const CAM_PRESETS = {
-        overview: { pos: [-1.95, 1.95, 2.15], look: [-0.2, 0.08, 0.0] },
-        top: { pos: [0.0, 3.25, 0.01], look: [0.0, 0.0, 0.0] },
-        base: { pos: [-0.25, 1.05, 0.95], look: [-1.05, 0.12, -0.10] },
-        center: { pos: [0.45, 1.05, 0.85], look: [-0.25, 0.14, -0.35] }
-      };
-
-      document.querySelectorAll('.cam-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          activeCamMode = btn.dataset.cam;
-          document.querySelectorAll('.cam-btn').forEach(b => {
-            b.className = 'cam-btn w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900/70 text-slate-300 border border-slate-800 hover:border-slate-600 transition';
-          });
-          btn.className = 'cam-btn w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/20 text-sky-200 border border-sky-400/70 transition';
-
-          if (activeCamMode !== 'follow' && CAM_PRESETS[activeCamMode]) {
-            camLerpTargetPos = new THREE.Vector3(...CAM_PRESETS[activeCamMode].pos);
-            camLerpTargetLook = new THREE.Vector3(...CAM_PRESETS[activeCamMode].look);
-          } else {
-            camLerpTargetPos = null;
-            camLerpTargetLook = null;
-          }
-        });
-      });
-
-      // Stop preset lerp if user manually drags OrbitControls
-      controls.addEventListener('start', () => {
-        camLerpTargetPos = null;
-        camLerpTargetLook = null;
-      });
-
-      // Display toggles
-      ui.optHalf.addEventListener('change', () => {
-        redTeamGroup.visible = !ui.optHalf.checked;
-      });
-      ui.optTraj.addEventListener('change', () => {
-        trajGroup.visible = ui.optTraj.checked;
-      });
-
-      // Right panel collapse
-      const rightBody = document.getElementById('right-panel-body');
-      const rightIcon = document.getElementById('toggle-right-icon');
-      document.getElementById('toggle-right-panel').addEventListener('click', () => {
-        rightBody.classList.toggle('hidden');
-        rightIcon.textContent = rightBody.classList.contains('hidden') ? '▸' : '▾';
-      });
-
-      // =========================================================================
-      // 12. PLAYBACK CONTROLS & MAIN LOOP
-      // =========================================================================
-      let simTime = 0;
-      let isPlaying = true;
-      let simSpeed = 2;
-      let lastFrame = performance.now();
-
-      const btnPlay = document.getElementById('btn-play');
-      btnPlay.addEventListener('click', () => {
-        isPlaying = !isPlaying;
-        btnPlay.textContent = isPlaying ? 'Tạm dừng' : 'Chạy';
-      });
-
-      document.getElementById('btn-reset').addEventListener('click', () => {
-        simTime = 0;
-        isPlaying = true;
-        btnPlay.textContent = 'Tạm dừng';
-        updateSimulation(simTime);
-      });
-
-      document.querySelectorAll('[data-jump]').forEach(el => {
-        el.addEventListener('click', () => {
-          simTime = parseFloat(el.dataset.jump);
-          updateSimulation(simTime);
-        });
-      });
-
-      ui.slider.addEventListener('input', (e) => {
-        simTime = parseFloat(e.target.value);
-        updateSimulation(simTime);
-      });
-
-      document.querySelectorAll('.speed-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          simSpeed = parseFloat(btn.dataset.speed);
-          document.querySelectorAll('.speed-btn').forEach(b => {
-            b.className = 'speed-btn px-2 py-0.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition';
-          });
-          btn.className = 'speed-btn px-2 py-0.5 rounded-lg text-[11px] font-bold bg-sky-500/25 text-sky-300 border border-sky-400/50 transition';
-        });
-      });
-
-      function update3DLabels() {
-        const showLabels = ui.optLabels.checked;
-        const halfOnly = ui.optHalf.checked;
-        const w = window.innerWidth, h = window.innerHeight;
-
-        labelEls.forEach(item => {
-          if (!showLabels || (halfOnly && item.def.red)) {
-            item.el.style.opacity = '0';
-            return;
-          }
-          const v = item.vec.clone().project(camera);
-          if (v.z > 1) {
-            item.el.style.opacity = '0';
-            return;
-          }
-          const sx = (v.x * 0.5 + 0.5) * w;
-          const sy = (-v.y * 0.5 + 0.5) * h;
-          item.el.style.left = `${sx}px`;
-          item.el.style.top = `${sy}px`;
-          item.el.style.opacity = '1';
-        });
-      }
-
-      function animate(now) {
-        requestAnimationFrame(animate);
-        const dt = Math.min(0.05, (now - lastFrame) / 1000);
-        lastFrame = now;
-
-        if (isPlaying) {
-          simTime += dt * simSpeed;
-          if (simTime >= TOTAL_DURATION) {
-            simTime = TOTAL_DURATION;
-            isPlaying = false;
-            btnPlay.textContent = 'Chạy';
-          }
-          updateSimulation(simTime);
-        }
-
-        // Camera follow or smooth preset transition
-        if (activeCamMode === 'follow') {
-          const desiredLook = new THREE.Vector3(robot.position.x, 0.14, robot.position.z);
-          const desiredPos = new THREE.Vector3(robot.position.x - 0.65, 0.72, robot.position.z + 0.75);
-          controls.target.lerp(desiredLook, 0.08);
-          camera.position.lerp(desiredPos, 0.06);
-        } else if (camLerpTargetPos && camLerpTargetLook) {
-          camera.position.lerp(camLerpTargetPos, 0.08);
-          controls.target.lerp(camLerpTargetLook, 0.08);
-          if (camera.position.distanceTo(camLerpTargetPos) < 0.01) {
-            camLerpTargetPos = null;
-            camLerpTargetLook = null;
-          }
-        }
-
-        controls.update();
-        renderer.render(scene, camera);
-        update3DLabels();
-      }
-
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      });
-
-      window.onload = function () {
-        updateSimulation(0);
-        lastFrame = performance.now();
-        requestAnimationFrame(animate);
-      };
-    })();
-  </script>
+      ctx.strokeStyle = '#111622';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(gx * cw, gz * ch, cw, ch);
+    }
+  }
+  // Subtle watermark
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+  ctx.font = 'bold 34px Segoe UI';
+  ctx.textAlign = 'center';
+  ctx.fillText('MARS OUTPOST: APEX • 8×6 VEX IQ', 512, 62);
+  // Center midline X = 0
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+  ctx.setLineDash([12, 8]);
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(512, 0); ctx.lineTo(512, 768); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Start Zones (SW Blue, NE Red)
+  ctx.fillStyle = 'rgba(14, 165, 233, 0.16)';
+  ctx.fillRect(2, 5 * ch + 2, cw - 4, ch - 4);
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3.5;
+  ctx.strokeRect(3, 5 * ch + 3, cw - 6, ch - 6);
+  ctx.fillStyle = 'rgba(186, 230, 253, 0.7)'; ctx.font = 'bold 13px Segoe UI';
+  ctx.fillText('XUẤT PHÁT XANH', cw * 0.5, 5.52 * ch);
+
+  ctx.fillStyle = 'rgba(244, 63, 94, 0.16)';
+  ctx.fillRect(7 * cw + 2, 2, cw - 4, ch - 4);
+  ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 3.5;
+  ctx.strokeRect(7 * cw + 3, 3, cw - 6, ch - 6);
+  ctx.fillStyle = 'rgba(254, 205, 211, 0.7)';
+  ctx.fillText('XUẤT PHÁT ĐỎ', 7.5 * cw, 0.52 * ch);
+
+  // 5-Stack setup zones (10x45cm)
+  const pxPerM_X = 1024 / FW, pxPerM_Z = 768 / FD;
+  // Blue: X -0.914..-0.464, Z +0.814..+0.914
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+  ctx.fillRect((-0.914 + FW/2)*pxPerM_X, (0.814 + FD/2)*pxPerM_Z, 0.45*pxPerM_X, 0.10*pxPerM_Z);
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5;
+  ctx.strokeRect((-0.914 + FW/2)*pxPerM_X, (0.814 + FD/2)*pxPerM_Z, 0.45*pxPerM_X, 0.10*pxPerM_Z);
+
+  // Red: X +0.464..+0.914, Z -0.914..-0.814
+  ctx.fillStyle = 'rgba(251, 113, 133, 0.25)';
+  ctx.fillRect((0.464 + FW/2)*pxPerM_X, (-0.914 + FD/2)*pxPerM_Z, 0.45*pxPerM_X, 0.10*pxPerM_Z);
+  ctx.strokeStyle = '#fb7185';
+  ctx.strokeRect((0.464 + FW/2)*pxPerM_X, (-0.914 + FD/2)*pxPerM_Z, 0.45*pxPerM_X, 0.10*pxPerM_Z);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// Field Base
+const floorMat = new THREE.MeshStandardMaterial({ map: makeDarkTileTexture(), roughness: 0.78, metalness: 0.1 });
+const floor = new THREE.Mesh(new THREE.BoxGeometry(FW, 0.02, FD), floorMat);
+floor.position.y = -0.01;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Outer Perimeter Walls (Dark VEX IQ Field Perimeter)
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x161d2b, roughness: 0.65, metalness: 0.25 });
+function addWall(w, h, d, x, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+  m.position.set(x, h / 2, z);
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+}
+addWall(FW + 0.04, 0.09, 0.02, 0, -FD/2 - 0.01);
+addWall(FW + 0.04, 0.09, 0.02, 0,  FD/2 + 0.01);
+addWall(0.02, 0.09, FD, -FW/2 - 0.01, 0);
+addWall(0.02, 0.09, FD,  FW/2 + 0.01, 0);
+
+// === GROUPS FOR HALF-FIELD TOGGLE ===
+const redSideGroup = new THREE.Group();
+scene.add(redSideGroup);
+const formexMatDark = new THREE.MeshStandardMaterial({ color: 0x263145, roughness: 0.65, metalness: 0.15 });
+const formexBlueEdge = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45, metalness: 0.2 });
+const formexRedEdge = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.45, metalness: 0.2 });
+const formexPurpleEdge = new THREE.MeshStandardMaterial({ color: 0x9333ea, roughness: 0.4, metalness: 0.25 });
+
+// Helper: Open-top Formex Box (wall thickness 1cm)
+function createOpenBox(w, h, d, edgeMat, parent) {
+  const g = new THREE.Group();
+  const t = 0.01;
+  // Base plate
+  const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.008, d), formexMatDark);
+  base.position.y = 0.004; base.receiveShadow = true; g.add(base);
+  // 4 walls
+  const walls = [
+    [w, h, t, 0, h/2, -d/2 + t/2],
+    [w, h, t, 0, h/2,  d/2 - t/2],
+    [t, h, d - 2*t, -w/2 + t/2, h/2, 0],
+    [t, h, d - 2*t,  w/2 - t/2, h/2, 0],
+  ];
+  walls.forEach(([bw, bh, bd, bx, by, bz]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), formexMatDark);
+    m.position.set(bx, by, bz); m.castShadow = true; m.receiveShadow = true; g.add(m);
+  });
+  // Glowing top trim
+  const trim = [
+    [w, 0.006, t+0.002, 0, h+0.003, -d/2 + t/2],
+    [w, 0.006, t+0.002, 0, h+0.003,  d/2 - t/2],
+    [t+0.002, 0.006, d, -w/2 + t/2, h+0.003, 0],
+    [t+0.002, 0.006, d,  w/2 - t/2, h+0.003, 0],
+  ];
+  trim.forEach(([bw, bh, bd, bx, by, bz]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), edgeMat);
+    m.position.set(bx, by, bz); g.add(m);
+  });
+  (parent || scene).add(g);
+  return g;
+}
+
+// 1. Central Core Tower (28x28x16cm) at (0,0)
+const towerGroup = new THREE.Group();
+const towerBody = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.28), formexMatDark);
+towerBody.position.y = 0.08; towerBody.castShadow = true; towerBody.receiveShadow = true;
+towerGroup.add(towerBody);
+const towerLip = createOpenBox(0.13, 0.015, 0.13, formexPurpleEdge, towerGroup);
+towerLip.position.y = 0.16;
+const towerBand = new THREE.Mesh(new THREE.BoxGeometry(0.284, 0.014, 0.284), formexPurpleEdge);
+towerBand.position.y = 0.145;
+towerGroup.add(towerBand);
+scene.add(towerGroup);
+
+// 2. H1 Center Receiving Boxes (28x28x10cm) at North/South wall edges near midline
+const h1BoxBlue = createOpenBox(0.28, 0.10, 0.28, formexBlueEdge, scene);
+h1BoxBlue.position.set(-0.15, 0, -0.774);
+const h1BoxRed = createOpenBox(0.28, 0.10, 0.28, formexRedEdge, redSideGroup);
+h1BoxRed.position.set(0.15, 0, 0.774);
+
+// 3. Main Base Clusters (Khoang Chứa Chính 30.5x30.5x12cm + Lò Phản Ứng 15x15x12cm)
+// Blue: Khoang (-1.067, +0.357), Lò (-1.144, +0.130)
+const mainBlue = createOpenBox(0.305, 0.12, 0.305, formexBlueEdge, scene);
+mainBlue.position.set(-1.067, 0, 0.357);
+const reactorBlue = createOpenBox(0.15, 0.12, 0.15, formexPurpleEdge, scene);
+reactorBlue.position.set(-1.144, 0, 0.130);
+
+// Red symmetric
+const mainRed = createOpenBox(0.305, 0.12, 0.305, formexRedEdge, redSideGroup);
+mainRed.position.set(1.067, 0, -0.357);
+const reactorRed = createOpenBox(0.15, 0.12, 0.15, formexPurpleEdge, redSideGroup);
+reactorRed.position.set(1.144, 0, -0.130);
+
+// 4. Corner Goals (Góc Xếp Tầng) — Blue NW (-1.219, -0.914), Red SE (+1.219, +0.914)
+function createCornerGoal(signX, signZ, edgeMat, parent) {
+  const g = new THREE.Group();
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.lineTo(0.28 * signX, 0);
+  shape.lineTo(0, 0.28 * signZ);
+  shape.closePath();
+  const geo = new THREE.ShapeGeometry(shape);
+  const floorTri = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    color: edgeMat.color, transparent: true, opacity: 0.24, side: THREE.DoubleSide
+  }));
+  floorTri.rotation.x = Math.PI / 2;
+  floorTri.position.y = 0.003;
+  g.add(floorTri);
+
+  // Diagonal low retaining beam (VEX IQ style)
+  const diagLen = Math.hypot(0.28, 0.28);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(diagLen, 0.032, 0.018), edgeMat);
+  beam.position.set(0.14 * signX, 0.016, 0.14 * signZ);
+  beam.rotation.y = (signX * signZ > 0) ? Math.PI / 4 : -Math.PI / 4;
+  beam.castShadow = true;
+  g.add(beam);
+
+  g.position.set(signX > 0 ? -FW/2 : FW/2, 0, signZ > 0 ? -FD/2 : FD/2);
+  (parent || scene).add(g);
+}
+createCornerGoal(1, 1, formexBlueEdge, scene);
+createCornerGoal(-1, -1, formexRedEdge, redSideGroup);
+
+// 5. Resupply Trays (Khay Tiếp Tế 30x12cm, gờ 2cm)
+const trayBlue = createOpenBox(0.30, 0.02, 0.12, formexBlueEdge, scene);
+trayBlue.position.set(-0.762, 0, -0.854);
+const trayRed = createOpenBox(0.30, 0.02, 0.12, formexRedEdge, redSideGroup);
+trayRed.position.set(0.762, 0, 0.854);
+
+// 6. Six V5 Pedestals (12x12x8cm, staggered triangle layout)
+const bluePedCoords = [[-0.56, 0.02], [0.62, 0.46], [0.34, -0.48]];
+const redPedCoords  = [[0.56, -0.02], [-0.62, -0.46], [-0.34, 0.48]];
+function createPedestal(x, z, edgeMat, parent) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.12), formexMatDark);
+  body.position.y = 0.04; body.castShadow = true; body.receiveShadow = true; g.add(body);
+  const rim = createOpenBox(0.12, 0.01, 0.12, edgeMat, g);
+  rim.position.y = 0.08;
+  g.position.set(x, 0, z);
+  (parent || scene).add(g);
+}
+bluePedCoords.forEach(([x, z]) => createPedestal(x, z, formexBlueEdge, x > 0 ? redSideGroup : scene));
+redPedCoords.forEach(([x, z]) => createPedestal(x, z, formexRedEdge, x > 0 ? redSideGroup : scene));
+
+// H1 Midline Laser Wall (active during H1 Autonomous)
+const midlineWall = new THREE.Mesh(
+  new THREE.PlaneGeometry(FD, 0.22),
+  new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.14, side: THREE.DoubleSide })
+);
+midlineWall.rotation.y = Math.PI / 2;
+midlineWall.position.set(0, 0.11, 0);
+scene.add(midlineWall);
+
+// === GAME OBJECTS ===
+// VEX IQ 2025-2026 Stack (tapered cylinder/octagonal pin ~8.2cm diam, 9cm height)
+function createStackMesh(colorHex) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35, metalness: 0.1 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.041, 0.072, 12), mat);
+  base.position.y = 0.036; base.castShadow = true; g.add(base);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.032, 0.022, 12), mat);
+  top.position.y = 0.083; top.castShadow = true; g.add(top);
+  return g;
+}
+
+const blueStacksInit = [
+  [-0.869, 0.864], [-0.779, 0.864], [-0.689, 0.864], [-0.599, 0.864], [-0.509, 0.864]
+];
+const blueStacks = blueStacksInit.map(([x, z]) => {
+  const m = createStackMesh(0x38bdf8);
+  m.position.set(x, 0, z);
+  scene.add(m);
+  return m;
+});
+const redStacks = blueStacksInit.map(([x, z]) => {
+  const m = createStackMesh(0xf43f5e);
+  m.position.set(-x, 0, -z);
+  redSideGroup.add(m);
+  return m;
+});
+
+// VEX V5 2025 Cube (chamfered dodecahedron-like block ~8.3cm)
+function createV5Cube(colorHex) {
+  const geo = new THREE.DodecahedronGeometry(0.048, 0);
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.25, metalness: 0.15 });
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+const blueV5 = [];
+// 3 on pedestals + 3 resupplied
+for (let i = 0; i < 6; i++) {
+  const m = createV5Cube(0x0ea5e9);
+  scene.add(m);
+  blueV5.push(m);
+}
+const redV5 = redPedCoords.map(([x, z]) => {
+  const m = createV5Cube(0xe11d48);
+  m.position.set(x, 0.08 + 0.044, z);
+  (x > 0 ? redSideGroup : scene).add(m);
+  return m;
+});
+
+// Purple Cube (VEX IQ ~10cm ribbed block)
+const purpleCube = new THREE.Mesh(
+  new THREE.BoxGeometry(0.095, 0.095, 0.095),
+  new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.3, metalness: 0.2, emissive: 0x3b0764, emissiveIntensity: 0.35 })
+);
+purpleCube.castShadow = true;
+scene.add(purpleCube);
+
+// === BLUE VEX IQ CLAWBOT MODEL ===
+const robot = new THREE.Group();
+const chassis = new THREE.Mesh(
+  new THREE.BoxGeometry(0.20, 0.07, 0.22),
+  new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.45 })
+);
+chassis.position.y = 0.055; chassis.castShadow = true; robot.add(chassis);
+
+// Brain screen
+const brain = new THREE.Mesh(
+  new THREE.BoxGeometry(0.11, 0.032, 0.08),
+  new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x0284c7, emissiveIntensity: 0.65 })
+);
+brain.position.set(0, 0.105, -0.02); robot.add(brain);
+
+// 4 Wheels
+const wheelGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.024, 16);
+wheelGeo.rotateZ(Math.PI / 2);
+const wheelMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.9 });
+[[-0.11, 0.07], [0.11, 0.07], [-0.11, -0.07], [0.11, -0.07]].forEach(([wx, wz]) => {
+  const w = new THREE.Mesh(wheelGeo, wheelMat);
+  w.position.set(wx, 0.035, wz); w.castShadow = true; robot.add(w);
+});
+
+// Articulated Arm & Claw
+const armPivot = new THREE.Group();
+armPivot.position.set(0, 0.10, 0.05);
+robot.add(armPivot);
+const armBarL = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.022, 0.18), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4 }));
+armBarL.position.set(-0.045, 0, 0.085); armPivot.add(armBarL);
+const armBarR = armBarL.clone(); armBarR.position.x = 0.045; armPivot.add(armBarR);
+
+const clawHead = new THREE.Group();
+clawHead.position.set(0, 0, 0.175);
+armPivot.add(clawHead);
+const fingerMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.35 });
+const fingerL = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.024, 0.095), fingerMat);
+fingerL.position.set(-0.05, 0, 0.045); clawHead.add(fingerL);
+const fingerR = fingerL.clone(); fingerR.position.x = 0.05; clawHead.add(fingerR);
+
+// Anchor where carried object attaches
+const carryAnchor = new THREE.Object3D();
+carryAnchor.position.set(0, 0, 0.055);
+clawHead.add(carryAnchor);
+scene.add(robot);
+
+// === KEYFRAME SIMULATION ENGINE (Full H1 Auto 2:00 + Transition + H2 Driver 2:48) ===
+// Waypoint format: [t, x, z, yawDeg, armPitchRad, clawOpen(0..1), carryId, statusText]
+// yawDeg: 0 = facing +Z (South), 90 = +X (East), 180 = -Z (North), -90 = -X (West)
+const K = [
+  // --- HIỆP 1: TỰ HÀNH (0 -> 120s), strictly X < 0, avoids R2(-0.62,-0.46), R3(-0.34,+0.48), B1(-0.56,+0.02) ---
+  [0,   -1.067,  0.762,  90,  0.05, 1.0, null, "Hiệp 1 (Tự hành): Khởi chạy chương trình duy nhất từ Ô Xuất Phát"],
+  [4,   -0.96,   0.76,   55, -0.18, 1.0, null, "Hiệp 1: Tiếp cận Stack #1 trong vùng 10×45 cm"],
+  [7,   -0.91,   0.81,   45, -0.22, 0.2, "S0", "Hiệp 1: Kẹp Stack #1 — di chuyển dọc hành lang Tây tránh bệ V5"],
+  [13,  -0.82,   0.20,  180,  0.15, 0.2, "S0", "Hiệp 1: Mang Stack #1 lên Góc Xếp Tầng (Tây Bắc)"],
+  [19,  -0.88,  -0.66, -135,  0.15, 0.2, "S0", "Hiệp 1: Căn góc thả Stack #1 (Tầng 1 = +5đ)"],
+  [22,  -0.93,  -0.71, -135, -0.18, 1.0, null, "Hiệp 1: Đặt xong Tầng 1 (+5đ) — quay về lấy Stack #2"],
+
+  [29,  -0.80,   0.65,   10, -0.15, 1.0, null, "Hiệp 1: Tiếp cận Stack #2"],
+  [32,  -0.78,   0.68,    0, -0.22, 0.2, "S1", "Hiệp 1: Kẹp Stack #2 — nâng tay đòn lên độ cao Tầng 2"],
+  [41,  -0.88,  -0.66, -135,  0.52, 0.2, "S1", "Hiệp 1: Xếp chồng Stack #2 lên Tầng 2 (+10đ)"],
+  [44,  -0.93,  -0.71, -135,  0.48, 1.0, null, "Hiệp 1: Hoàn thành Cột 2 tầng (15đ) — về lấy Stack #3"],
+
+  [52,  -0.71,   0.66,    5, -0.15, 1.0, null, "Hiệp 1: Tiếp cận Stack #3"],
+  [55,  -0.69,   0.68,    0, -0.22, 0.2, "S2", "Hiệp 1: Kẹp Stack #3 — nâng tay đòn lên độ cao Tầng 3"],
+  [65,  -0.88,  -0.66, -135,  0.86, 0.2, "S2", "Hiệp 1: Căn đồng tâm xếp Tầng 3 (+10đ)"],
+  [68,  -0.93,  -0.71, -135,  0.82, 1.0, null, "Hiệp 1: Hoàn thành Cột 3 tầng (25đ) — về lấy Stack #4"],
+
+  [76,  -0.62,   0.66,    5, -0.15, 1.0, null, "Hiệp 1: Tiếp cận Stack #4"],
+  [79,  -0.60,   0.68,    0, -0.22, 0.2, "S3", "Hiệp 1: Kẹp Stack #4 — vươn tay đòn lên Tầng 4"],
+  [89,  -0.88,  -0.66, -135,  1.15, 0.2, "S3", "Hiệp 1: Xếp ổn định Tầng 4 (+10đ → 35đ góc)"],
+  [92,  -0.93,  -0.71, -135,  1.12, 1.0, null, "Hiệp 1: Xong Cột 4 tầng (35đ)! Quay về lấy Stack #5 thả Hộp Trung Tâm"],
+
+  [100, -0.53,   0.66,    5, -0.15, 1.0, null, "Hiệp 1: Tiếp cận Stack #5"],
+  [103, -0.51,   0.68,    0, -0.22, 0.2, "S4", "Hiệp 1: Kẹp Stack #5 — chạy sát nửa Tây tới Hộp Tiếp Nhận 28×28×10 cm"],
+  [111, -0.82,  -0.68,   90,  0.55, 0.2, "S4", "Hiệp 1: Vòng qua bệ R2 tiến tới Hộp Tiếp Nhận sát tường Bắc"],
+  [116, -0.18,  -0.55,  180,  0.65, 0.2, "S4", "Hiệp 1: Nâng vượt thành 10 cm thả Stack #5 vào Hộp (+8đ)"],
+  [119, -0.18,  -0.58,  180,  0.58, 1.0, null, "Hiệp 1: Đạt 43 điểm Tự hành (Cột 4 tầng 35đ + Hộp 8đ)!"],
+  [120, -0.18,  -0.52,  180,  0.20, 1.0, null, "Hết giờ Hiệp 1 — Chốt 43 điểm Tự hành"],
+
+  // --- CHUYỂN HIỆP (120 -> 126s) ---
+  [121, -1.067,  0.762,  90,  0.05, 1.0, null, "Chuyển hiệp (30s): Dọn sạch 10 Stack, mở khóa toàn sân cho Hiệp 2"],
+  [126, -1.067,  0.762,  90,  0.05, 1.0, null, "HIỆP 2 BẮT ĐẦU (Driver 1): Khai thác 3 Module V5 trên 3 bệ tam giác!"],
+
+  // --- HIỆP 2: ĐIỀU KHIỂN (126 -> 294s = H2 0:00 -> 2:48) ---
+  // B1 (-0.56, +0.02)
+  [132, -0.78,   0.02,   90,  0.25, 1.0, null, "Hiệp 2 (GĐ 1): Tiếp cận Bệ V5 #1 bên sân nhà (-56, +2)"],
+  [135, -0.74,   0.02,   90,  0.22, 0.25,"V0", "Hiệp 2: Kẹp chắc Module V5 #1 trên bệ cao 8 cm"],
+  [141, -0.82,   0.35,  -90,  0.68, 0.25,"V0", "Hiệp 2: Nâng vượt thành Formex 12 cm vào Khoang Chứa Chính"],
+  [144, -0.86,   0.35,  -90,  0.62, 1.0, null, "Hiệp 2: Thả Module V5 #1 hợp lệ (+5đ)"],
+
+  // B3 (+0.34, -0.48) across open center
+  [152, -0.25,  -0.42,   95,  0.25, 1.0, null, "Hiệp 2: Băng qua khoảng trống trung tâm sang sân Đỏ lấy Bệ V5 #2"],
+  [157,  0.14,  -0.48,   90,  0.22, 0.25,"V2", "Hiệp 2: Kẹp Module V5 #2 trên bệ sân Đỏ (+34, -48)"],
+  [165, -0.78,   0.28, -110,  0.68, 0.25,"V2", "Hiệp 2: Đưa Module V5 #2 về Khoang Chứa Chính"],
+  [168, -0.86,   0.35,  -90,  0.62, 1.0, null, "Hiệp 2: Thả Module V5 #2 hợp lệ (2/3 GĐ 1 — +10đ)"],
+
+  // B2 (+0.62, +0.46)
+  [177,  0.38,   0.46,   90,  0.25, 1.0, null, "Hiệp 2: Tiến sâu sân Đỏ khai thác Bệ V5 #3 (+62, +46)"],
+  [181,  0.42,   0.46,   90,  0.22, 0.25,"V1", "Hiệp 2: Kẹp Module V5 #3 — tăng tốc về Căn Cứ mở khóa GĐ 2"],
+  [189, -0.82,   0.36,  -90,  0.68, 0.25,"V1", "Hiệp 2: Nâng thả Module V5 #3 vào Khoang Chứa Chính"],
+  [192, -0.86,   0.36,  -90,  0.62, 1.0, null, "MỞ KHÓA GIAI ĐOẠN 2 (1:06)! Được phép chiếm Lõi Tím ngay lập tức!"],
+
+  // Core grab immediately (no need to return to start!)
+  [199, -0.22,   0.00,   90,  0.72, 1.0, null, "Hiệp 2 (GĐ 2): Áp sát Tháp Lõi Trung Tâm cao 16 cm"],
+  [202, -0.20,   0.00,   90,  0.70, 0.22,"CORE","Hiệp 2: Đã kẹp chắc Lõi Phản Ứng (Purple Cube) — giữ vận chuyển sạch!"],
+  [209, -0.88,   0.13,  -90,  0.76, 0.22,"CORE","Hiệp 2: Căn thẳng trục Lò Phản Ứng (15×15×12 cm)"],
+  [212, -0.92,   0.13,  -90,  0.72, 1.0, null, "ĐƯA LÕI TÍM VÀO LÒ THÀNH CÔNG (+15đ +5đ Vận chuyển sạch)!"],
+
+  // Return to Start Zone for Driver Switch (1:30 - 1:35 -> t=216..221) + Resupply (1:35 - 1:42 -> t=221..228)
+  [216, -1.067,  0.762, 180,  0.10, 1.0, null, "ĐỔI TAY LÁI (1:30 – 1:35): Robot dừng đứng yên hoàn toàn trong Ô Xuất Phát!"],
+  [221, -1.067,  0.762, 180,  0.10, 1.0, null, "DRIVER 2 nhận tay cầm — Tiếp tục dừng yên tại Ô Xuất Phát chờ Tiếp Tế"],
+  [228, -1.067,  0.762, 180,  0.10, 1.0, null, "Kỹ sư đã đặt xong 3 Module V5 lên Khay Tiếp Tế và rút tay ra ngoài!"],
+
+  // Collect 3 Resupplied V5 from Khay Tiếp Tế (-0.762, -0.854)
+  [237, -0.84,  -0.64,  180, -0.14, 1.0, null, "Hiệp 2 (Driver 2): Chạy lên Khay Tiếp Tế lấy Module V5 #4"],
+  [240, -0.84,  -0.67,  180, -0.18, 0.25,"V3", "Hiệp 2: Kẹp Module V5 #4 từ Khay Tiếp Tế"],
+  [247, -0.84,   0.35,  -90,  0.68, 0.25,"V3", "Hiệp 2: Thả Module V5 #4 vào Khoang Chứa Chính"],
+  [250, -0.86,   0.35,  -90,  0.62, 1.0, null, "Hiệp 2: Đạt 4/6 Module V5 (+20đ Module)"],
+
+  [259, -0.76,  -0.64,  180, -0.14, 1.0, null, "Hiệp 2: Lấy Module V5 #5 từ Khay Tiếp Tế"],
+  [262, -0.76,  -0.67,  180, -0.18, 0.25,"V4", "Hiệp 2: Kẹp Module V5 #5"],
+  [269, -0.84,   0.35,  -90,  0.68, 0.25,"V4", "Hiệp 2: Thả Module V5 #5 vào Khoang Chứa Chính"],
+  [272, -0.86,   0.35,  -90,  0.62, 1.0, null, "Hiệp 2: Đạt 5/6 Module V5 (+25đ Module) — còn đúng 1 khối cuối!"],
+
+  [281, -0.68,  -0.64,  180, -0.14, 1.0, null, "Hiệp 2: Lấy Module V5 #6 cuối cùng trên Khay Tiếp Tế"],
+  [284, -0.68,  -0.67,  180, -0.18, 0.25,"V5", "Hiệp 2: Kẹp Module V5 #6 — nước rút Kích hoạt Căn cứ Sớm!"],
+  [291, -0.84,   0.35,  -90,  0.68, 0.25,"V5", "Hiệp 2: Nâng thả Module V5 #6 vượt thành 12 cm"],
+  [294, -0.86,   0.35,  -90,  0.62, 1.0, null, "🏆 KÍCH HOẠT CĂN CỨ SỚM TẠI 2:48! (+10đ) — H1: 43đ + H2: 60đ = 103 ĐIỂM!"]
+];
+
+// Trajectory Line
+const pathPoints = K.map(k => new THREE.Vector3(k[1], 0.015, k[2]));
+const pathLine = new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints(pathPoints),
+  new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
+);
+scene.add(pathLine);
+
+// Precomputed Drop Positions
+const stackFinalPos = [
+  [-1.09, 0.00, -0.78], [-1.09, 0.072, -0.78], [-1.09, 0.144, -0.78], [-1.09, 0.216, -0.78],
+  [-0.15, 0.01, -0.774]
+];
+const v5TrayPos = [[-0.85, 0.052, -0.854], [-0.76, 0.052, -0.854], [-0.67, 0.052, -0.854]];
+const v5ScoredPos = [
+  [-1.14, 0.052, 0.43], [-1.00, 0.052, 0.43], [-1.14, 0.052, 0.28],
+  [-1.00, 0.052, 0.28], [-1.07, 0.125, 0.36], [-1.07, 0.052, 0.36]
+];
+
+// Event timestamps for object transitions
+const stackPickupT = [7, 32, 55, 79, 103];
+const stackDropT   = [22, 44, 68, 92, 119];
+const v5PickupT    = [135, 181, 157, 240, 262, 284];
+const v5DropT      = [144, 192, 168, 250, 272, 294];
+const corePickupT  = 202, coreDropT = 212;
+const resupplyT    = 228;
+
+// 3D Labels
+const labelDefs = [
+  { text: "Tháp Lõi: 28×28×16 cm", pos: new THREE.Vector3(0, 0.27, 0), redOnly: false },
+  { text: "Hộp H1 (Xanh): 28×28×10 cm", pos: new THREE.Vector3(-0.15, 0.17, -0.774), redOnly: false },
+  { text: "Hộp H1 (Đỏ): 28×28×10 cm", pos: new THREE.Vector3(0.15, 0.17, 0.774), redOnly: true },
+  { text: "Khoang Chứa (Thành 12 cm)", pos: new THREE.Vector3(-1.067, 0.20, 0.357), redOnly: false },
+  { text: "Lò Phản Ứng (15×15×12 cm)", pos: new THREE.Vector3(-1.144, 0.20, 0.130), redOnly: false },
+  { text: "Góc Xếp Tầng (1 cột)", pos: new THREE.Vector3(-1.10, 0.15, -0.82), redOnly: false },
+  { text: "Khay Tiếp Tế (30×12 cm)", pos: new THREE.Vector3(-0.762, 0.11, -0.854), redOnly: false },
+  { text: "Bệ V5 #1 (Cao 8 cm)", pos: new THREE.Vector3(-0.56, 0.17, 0.02), redOnly: false },
+  { text: "Vùng 5 Stack (10×45 cm)", pos: new THREE.Vector3(-0.69, 0.13, 0.86), redOnly: false }
+];
+const labelsLayer = document.getElementById('labels-layer');
+labelDefs.forEach(d => {
+  const el = document.createElement('div');
+  el.className = 'label-3d';
+  el.textContent = d.text;
+  labelsLayer.appendChild(el);
+  d.el = el;
+});
+
+// Shortest-angle interpolation
+function lerpAngle(a, b, f) {
+  let diff = ((b - a + 540) % 360) - 180;
+  return a + diff * f;
+}
+
+// === UPDATE STATE AT TIME t ===
+function applySimTime(t) {
+  // Find segment
+  let i = 0;
+  while (i < K.length - 2 && K[i + 1][0] <= t) i++;
+  const k0 = K[i], k1 = K[i + 1];
+  const f = (k1[0] === k0[0]) ? 1 : THREE.MathUtils.clamp((t - k0[0]) / (k1[0] - k0[0]), 0, 1);
+  const smooth = f * f * (3 - 2 * f);
+
+  const rx = THREE.MathUtils.lerp(k0[1], k1[1], smooth);
+  const rz = THREE.MathUtils.lerp(k0[2], k1[2], smooth);
+  const ryDeg = lerpAngle(k0[3], k1[3], smooth);
+  const armPitch = THREE.MathUtils.lerp(k0[4], k1[4], smooth);
+  const clawOpen = THREE.MathUtils.lerp(k0[5], k1[5], smooth);
+  const carryId = k0[6];
+
+  robot.position.set(rx, 0, rz);
+  robot.rotation.y = THREE.MathUtils.degToRad(ryDeg);
+  armPivot.rotation.x = -armPitch;
+  const fingerOffset = 0.036 + clawOpen * 0.024;
+  fingerL.position.x = -fingerOffset;
+  fingerR.position.x =  fingerOffset;
+  robot.updateMatrixWorld(true);
+
+  const anchorWorld = new THREE.Vector3();
+  carryAnchor.getWorldPosition(anchorWorld);
+
+  // Midline laser wall only active in H1
+  midlineWall.visible = (t < H1_END);
+
+  // Stacks visibility & positions (cleared after H1_END + 1)
+  const stacksCleared = (t >= H1_END + 1);
+  redStacks.forEach(s => s.visible = !stacksCleared);
+  blueStacks.forEach((s, idx) => {
+    s.visible = !stacksCleared;
+    if (stacksCleared) return;
+    if (carryId === "S" + idx) {
+      s.position.copy(anchorWorld).add(new THREE.Vector3(0, -0.04, 0));
+    } else if (t >= stackDropT[idx]) {
+      s.position.set(...stackFinalPos[idx]);
+    } else {
+      s.position.set(blueStacksInit[idx][0], 0, blueStacksInit[idx][1]);
+    }
+  });
+
+  // Blue V5 Cubes (0..2 on pedestals, 3..5 resupplied at t >= resupplyT)
+  blueV5.forEach((m, idx) => {
+    if (idx >= 3 && t < resupplyT) { m.visible = false; return; }
+    m.visible = true;
+    if (carryId === "V" + idx) {
+      m.position.copy(anchorWorld);
+    } else if (t >= v5DropT[idx]) {
+      m.position.set(...v5ScoredPos[idx]);
+    } else if (idx < 3) {
+      m.position.set(bluePedCoords[idx][0], 0.08 + 0.044, bluePedCoords[idx][1]);
+    } else {
+      m.position.set(...v5TrayPos[idx - 3]);
+    }
+  });
+
+  // Purple Core
+  if (carryId === "CORE") {
+    purpleCube.position.copy(anchorWorld);
+  } else if (t >= coreDropT) {
+    purpleCube.position.set(-1.144, 0.056, 0.130);
+  } else {
+    purpleCube.position.set(0, 0.16 + 0.05, 0);
+  }
+
+  // === SCORING & HUD ===
+  let cornerTiers = 0;
+  for (let s = 0; s < 4; s++) if (t >= stackDropT[s]) cornerTiers++;
+  const boxStacks = (t >= stackDropT[4]) ? 1 : 0;
+  const h1Score = (cornerTiers > 0 ? 5 + (cornerTiers - 1) * 10 : 0) + boxStacks * 8;
+
+  let v5Count = 0;
+  for (let v = 0; v < 6; v++) if (t >= v5DropT[v]) v5Count++;
+  const coreDone = (t >= coreDropT);
+  const earlyBonus = (t >= SIM_END - 0.1) ? 10 : 0;
+  const h2Score = v5Count * 5 + (coreDone ? 20 : 0) + earlyBonus;
+
+  const fmt = sec => `${String(Math.floor(sec/60)).padStart(2,'0')}:${String(Math.floor(sec%60)).padStart(2,'0')}`;
+  const uiTime = document.getElementById('ui-time');
+  const uiMax = document.getElementById('ui-timemax');
+  const uiPhase = document.getElementById('ui-phase');
+  const uiDriver = document.getElementById('ui-driver');
+
+  if (t < H1_END) {
+    uiTime.textContent = fmt(t); uiMax.textContent = '/ 02:00';
+    uiPhase.textContent = 'HIỆP 1: TỰ HÀNH'; uiPhase.className = 'badge badge-phase';
+    uiDriver.textContent = 'AUTO'; uiDriver.className = 'badge badge-driver';
+  } else if (t < TRANS_END) {
+    uiTime.textContent = '00:30'; uiMax.textContent = 'CHUYỂN HIỆP';
+    uiPhase.textContent = 'DỌN SÂN'; uiPhase.className = 'badge badge-warn';
+    uiDriver.textContent = 'RESET'; uiDriver.className = 'badge badge-driver';
+  } else {
+    const h2t = t - TRANS_END;
+    uiTime.textContent = fmt(h2t); uiMax.textContent = '/ 03:05';
+    if (earlyBonus > 0) {
+      uiPhase.textContent = 'KÍCH HOẠT SỚM (+10đ)'; uiPhase.className = 'badge badge-ko';
+      uiDriver.textContent = 'Driver 2'; uiDriver.className = 'badge badge-driver';
+    } else if (h2t >= 90 && h2t < 95) {
+      uiPhase.textContent = 'ĐỔI TAY LÁI (DỪNG)'; uiPhase.className = 'badge badge-warn';
+      uiDriver.textContent = '5s STOP'; uiDriver.className = 'badge badge-warn';
+    } else if (h2t >= 95 && h2t < 102) {
+      uiPhase.textContent = 'TIẾP TẾ TẠI Ô'; uiPhase.className = 'badge badge-warn';
+      uiDriver.textContent = 'Driver 2'; uiDriver.className = 'badge badge-driver';
+    } else {
+      uiPhase.textContent = (v5Count >= 3) ? 'H2: GIAI ĐOẠN 2' : 'H2: GIAI ĐOẠN 1';
+      uiPhase.className = 'badge badge-phase';
+      uiDriver.textContent = (h2t < 90) ? 'Driver 1' : 'Driver 2';
+      uiDriver.className = 'badge badge-driver';
+    }
+  }
+
+  document.getElementById('ui-h1').innerHTML = `${h1Score}đ <span>(${cornerTiers} tầng / ${boxStacks} hộp)</span>`;
+  document.getElementById('ui-v5').innerHTML = `${v5Count}/6 <span>(${v5Count*5}đ)</span>`;
+  document.getElementById('ui-core').innerHTML = `${coreDone?1:0}/1 <span>(+${coreDone?20:0}đ)</span>`;
+  document.getElementById('ui-total').innerHTML = `${h1Score + h2Score} <span>/ 105</span>`;
+  document.getElementById('ui-status').textContent = k0[7];
+  document.getElementById('ui-scrubber').value = t.toFixed(1);
+}
+
+// === CAMERA PRESETS ===
+let camMode = 0;
+const camPresets = [
+  { pos: [0, 2.55, 2.05], target: [0, 0, 0] },            // 1. Overview 3D
+  null,                                                    // 2. Follow Robot
+  { pos: [0, 3.35, 0.01], target: [0, 0, 0] },            // 3. Top-down Referee
+  { pos: [-0.35, 0.85, 1.05], target: [-1.05, 0.08, 0.3] },// 4. Close-up Base
+  { pos: [-0.45, 0.95, -0.15], target: [-0.95, 0.08, -0.82]}// 5. Close-up Corner & Tray
+];
+function setCamera(idx) {
+  camMode = idx;
+  document.querySelectorAll('.cam-btn').forEach((b, bi) => b.classList.toggle('active', bi === idx));
+  if (camPresets[idx]) {
+    camera.position.set(...camPresets[idx].pos);
+    controls.target.set(...camPresets[idx].target);
+    controls.update();
+  }
+}
+
+// === UI EVENTS ===
+let simTime = 0, playing = true, speed = 2;
+document.getElementById('btn-toggle-dock').onclick = () => {
+  const p = document.getElementById('dock-panel');
+  p.classList.toggle('hidden');
+  document.getElementById('dock-arrow').textContent = p.classList.contains('hidden') ? '▸' : '▾';
+};
+document.querySelectorAll('.cam-btn').forEach(b => b.onclick = () => setCamera(+b.dataset.cam));
+document.getElementById('chk-half').onchange = e => { redSideGroup.visible = !e.target.checked; };
+document.getElementById('chk-path').onchange = e => { pathLine.visible = e.target.checked; };
+document.getElementById('btn-play').onclick = () => {
+  playing = !playing;
+  document.getElementById('btn-play').textContent = playing ? '⏸ Tạm dừng' : '▶ Tiếp tục';
+};
+document.getElementById('btn-reset').onclick = () => { simTime = 0; playing = true; document.getElementById('btn-play').textContent = '⏸ Tạm dừng'; };
+document.querySelectorAll('.spd-btn').forEach(b => b.onclick = () => {
+  speed = +b.dataset.spd;
+  document.querySelectorAll('.spd-btn').forEach(x => x.classList.toggle('active', x === b));
+});
+document.getElementById('ui-scrubber').oninput = e => { simTime = parseFloat(e.target.value); applySimTime(simTime); };
+document.querySelectorAll('.markers span').forEach(s => s.onclick = () => { simTime = parseFloat(s.dataset.jump); applySimTime(simTime); });
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// === ANIMATION LOOP ===
+let lastTs = performance.now();
+function animate(ts) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((ts - lastTs) / 1000, 0.1);
+  lastTs = ts;
+
+  if (playing) {
+    simTime += dt * speed;
+    if (simTime >= SIM_END) { simTime = SIM_END; playing = false; document.getElementById('btn-play').textContent = '▶ Phát lại'; }
+  }
+  applySimTime(simTime);
+
+  if (camMode === 1) {
+    const tgt = robot.position.clone().add(new THREE.Vector3(0, 0.12, 0));
+    controls.target.lerp(tgt, 0.1);
+    camera.position.lerp(robot.position.clone().add(new THREE.Vector3(-0.65, 0.85, 0.85)), 0.08);
+  }
+  controls.update();
+
+  // Project 3D Labels
+  const showLabels = document.getElementById('chk-labels').checked;
+  const halfOnly = document.getElementById('chk-half').checked;
+  labelDefs.forEach(d => {
+    if (!showLabels || (halfOnly && d.redOnly)) { d.el.style.display = 'none'; return; }
+    const v = d.pos.clone().project(camera);
+    if (v.z > 1) { d.el.style.display = 'none'; return; }
+    d.el.style.display = 'block';
+    d.el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
+    d.el.style.top  = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+  });
+
+  renderer.render(scene, camera);
+}
+applySimTime(0);
+requestAnimationFrame(animate);
+</script>
 </body>
 </html>
